@@ -1,0 +1,65 @@
+---
+name: rsrch-record
+description: Maintain traceable MyST research records in a project's .records/ directory throughout scientific research, including research directions, literature investigations, findings, reasoning, experiment plans, and result reports. Try to use whenever the current project is identified as scientific research, including projects initialized by rsrch-init; do not wait for an experiment or an explicit logging request. Use for “科研记录”“研究方向”“调研发现”“实验方案”“实验报告” and research-stage updates or archival.
+---
+
+# Research Records
+
+Maintain the project's scientific reasoning and evidence, not a transcript of tool calls or a generic progress log.
+
+## 1. Establish research context
+
+- Try to use this skill throughout a recognized research project, including literature review, theoretical reasoning, implementation findings, negative results, and experiments.
+- Accept an explicit user declaration, established research objectives, or `.records/.rsrch.json` as context. Do not classify ordinary software tests or a repository containing the word “research” as sufficient evidence.
+- Resolve the actual research project root. Keep its `.records/` there, never inside the installed skill or the central skills-development repository merely because a script lives there.
+- Read existing project instructions, the research marker if present, and relevant records, including archives. If persistent research setup is wanted or missing in an established research project, try to load `rsrch-init` through the harness's skill mechanism. Do not require it for an explicitly requested record.
+- Respect user opt-outs, Plan/read-only mode, and write permissions. In read-only mode, inspect records and propose changes without running write commands.
+- Once loaded, assess meaningful research developments during the current task without repeated reminders. Record substantive directions, discoveries, plans, and results; do not create a record for every edit or invent a discovery to fill a template.
+
+Read [record rules](references/record-rules.md) before allocating IDs, updating records, or archiving.
+
+## 2. Select the record and update policy
+
+| Type | Purpose | Default action |
+|---|---|---|
+| `direct` | Detailed scientific direction and the logic of the research route | Update the existing direction in place |
+| `finding` | Literature investigations, observations, discoveries, and reasoning | Create a distinct finding, or correct the same finding in place |
+| `exp` | A testable experiment proposal belonging to a direction | Allocate the next sub-ID for a substantive plan iteration |
+| `exprep` | Results and analysis for one experiment proposal | Create once, then update that same report |
+
+- Keep `direct` and `finding` in one unique main-ID namespace.
+- Give each direction its own increasing experiment sub-ID sequence. Share a `(main-ID, sub-ID)` between exactly one `exp` and at most one `exprep`.
+- Require a direction for an experiment and an experiment for its report. Select the relevant direction with the user when unclear; do not attach work arbitrarily or fabricate a direction.
+- Treat spelling or clarification edits differently from a changed experimental question, protocol, or evaluation. Link a new plan iteration to its predecessor; do not silently rewrite the plan underlying completed results.
+- Do not create an empty report merely because a plan exists. When results arrive, use the plan's IDs even if newer plans have since been created.
+
+## 3. Create or revise MyST records
+
+Use the bundled tool for ID allocation and creation; it scans active and archived records together. Require Python 3.9+ and Unix `flock` support. Resolve scripts relative to this skill's installation.
+
+```sh
+python <skill-base>/scripts/records.py --project <project-root> check
+python <skill-base>/scripts/records.py --project <project-root> create direct --title "研究方向"
+python <skill-base>/scripts/records.py --project <project-root> create finding --title "调研发现"
+python <skill-base>/scripts/records.py --project <project-root> create exp --direction 001 --title "基线实验方案"
+python <skill-base>/scripts/records.py --project <project-root> create exprep --direction 001 --sub 001 --title "基线实验报告"
+```
+
+- Fill the generated [direction](assets/templates/direct.md), [finding](assets/templates/finding.md), [plan](assets/templates/exp.md), or [report](assets/templates/exprep.md) template using inspected evidence and the user's language.
+- Keep the filename, IDs, stable MyST label, and associations consistent. Preserve existing IDs and filenames; do not rename old records just to add zero padding.
+- Read a file before updating it. Preserve useful prior reasoning, failed attempts, and materially changed conclusions with their dates and reasons; update `updated_at`. In-place revision is not permission to erase inconvenient evidence.
+- Distinguish hypotheses, proposed procedures, actual execution, measured results, and interpretation. Mark unknown or unavailable information explicitly. Cite sources, code revisions, data versions, run IDs, and artifact paths where relevant; do not copy secrets or large raw outputs.
+- Use MyST labels and references for record relationships. Inspect/add a stable label when linking to a pre-existing manually written record; do not assume it already has one.
+- Do not run experiments, install software, or create a publication build merely to populate a record without authorization.
+
+## 4. Archive and verify
+
+- Archive a direction only when its abandonment is established by the user or the agreed research decision, not merely because one experiment failed.
+- Move the direction and all of its plans and reports together into `.records/archived/`. Never delete records, strip IDs, renumber, reuse historical IDs, or overwrite archive collisions.
+
+```sh
+python <skill-base>/scripts/records.py --project <project-root> archive --direction 001
+python <skill-base>/scripts/records.py --project <project-root> check
+```
+
+The checker validates filenames, ID uniqueness, associations, and archive placement; it does not validate scientific claims or render MyST. Inspect the content and links separately. Report the paths created, updated, or archived and any missing evidence or validation. Do not claim persistence across sessions unless project instructions are actually read by the next harness.

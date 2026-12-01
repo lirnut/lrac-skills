@@ -20,6 +20,9 @@ lrac-skills/
 ├── README.md
 ├── .gitignore
 └── skills/
+    ├── research/                  # 科研技能分组，不包含 SKILL.md
+    │   ├── rsrch-init/            # 科研项目识别、初始化与技能启用
+    │   └── rsrch-record/          # 全科研流程的 MyST 记录
     ├── slides/                    # 分组目录，不包含 SKILL.md
     │   ├── _shared/               # 通用规范、模板和工具的维护源
     │   ├── scripts/               # 资源同步与分发检查
@@ -33,6 +36,54 @@ lrac-skills/
 ```
 
 ## Skills
+
+### Research
+
+科研技能适用于研究方向、文献调研、理论思考、实现发现和实验验证等整个科研过程，
+不以“正在运行实验”作为启用条件。项目被明确认定为科研项目后，尝试使用这些技能：
+
+| Skill | 用途 |
+|---|---|
+| `rsrch-init` | 识别科研项目，持久化项目身份，并尝试加载已启用的科研技能 |
+| `rsrch-record` | 在项目 `.records/` 内维护方向、发现、实验方案与结果报告 |
+
+- “用 rsrch-init 将这个项目初始化为科研项目，并启用科研记录。”
+- “这个科研项目接下来先做文献调研，用 rsrch-record 记录发现。”
+- “更新研究方向，为下一版实验方案分配子编号，把结果更新到对应报告。”
+
+`rsrch-init` 创建 `.records/.rsrch.json`（默认启用 `rsrch-record`）和
+`.records/archived/`，并只追加或更新根目录 `AGENTS.md` 中的受管理区块，保留其他项目指令。
+后续 Agent 应读取项目上下文并尝试加载相应技能；是否跨会话自动激活取决于执行器是否发现技能或
+读取项目指令，保存标记本身不代表技能已成功加载，不会自动安装缺失技能。
+默认只启用 `rsrch-record`，未来科研技能可经用户授权后通过初始化工具的 `--enable` 显式加入。
+
+记录采用 MyST Markdown：
+
+| 类型 | 文件名 | 更新方式 |
+|---|---|---|
+| `direct` | `主编号-direct-标题.md` | 科研路线，优先修改原文 |
+| `finding` | `主编号-finding-标题.md` | 调研、发现与思考 |
+| `exp` | `主编号-子编号-exp-标题.md` | 实验方案，实质性迭代优先新增子编号 |
+| `exprep` | `主编号-子编号-exprep-标题.md` | 对应方案的结果与分析，更新原报告 |
+
+`direct` 与 `finding` 共用不重复的主编号；每个方向独立递增子编号，`exp` 与其 `exprep`
+使用相同的主编号、子编号一一对应。分配编号时计入归档，取历史最大编号加一，不复用空号。
+方向废弃后，将该方向及其全部方案、报告整体移入 `.records/archived/`，不删除、不去编号。
+记录留在实际科研项目，不写入技能安装副本；没有实质科研进展时不机械生成记录。
+
+可分别安装，但初始化后的记录流程需要 `rsrch-record` 在当前执行器中可用：
+
+```sh
+npx skills add lirnut/lrac-skills --skill rsrch-init rsrch-record
+```
+
+工具需要 Python 3.9+ 和 Unix 文件锁（Linux/macOS），不要求安装 MyST 发布工具。
+以下测试使用隔离项目和独立安装副本，不会将本仓库初始化为科研项目：
+
+```sh
+python skills/research/rsrch-init/scripts/test_init_research.py
+python skills/research/rsrch-record/scripts/test_records.py
+```
 
 ### Slides
 

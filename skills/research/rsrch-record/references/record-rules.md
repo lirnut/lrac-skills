@@ -1,0 +1,100 @@
+# Research record rules
+
+## Contents
+
+- [Storage and identity](#storage-and-identity)
+- [Allocation and relationships](#allocation-and-relationships)
+- [Revision and evidence](#revision-and-evidence)
+- [MyST conventions](#myst-conventions)
+- [Archival and failure handling](#archival-and-failure-handling)
+
+## Storage and identity
+
+Keep active records directly in the research project's `.records/`; keep archived records in `.records/archived/`. Reserve `.records/.rsrch.json` for the optional `rsrch-init` project marker. Do not use an installed skill directory as a project's notebook.
+
+| Type | Filename |
+|---|---|
+| Direction | `<main>-direct-<title>.md` |
+| Finding | `<main>-finding-<title>.md` |
+| Experiment plan | `<main>-<sub>-exp-<title>.md` |
+| Experiment report | `<main>-<sub>-exprep-<title>.md` |
+
+Use positive integer IDs. Format newly allocated IDs with at least three digits, for example `001` or `1000`. Preserve older unpadded IDs; compare IDs numerically, so `1` and `001` are the same ID. Allow descriptive Unicode titles and internal hyphens; reject path separators, control characters, and filesystem-reserved punctuation. Preserve filenames when updating content, even if the displayed title changes.
+
+Examples:
+
+```text
+.records/
+  .rsrch.json
+  001-direct-条件序列研究路线.md
+  002-finding-文献中的评价差异.md
+  001-001-exp-初始基线方案.md
+  001-001-exprep-初始基线报告.md
+  001-002-exp-匹配对照方案.md
+  archived/
+    003-direct-已放弃方向.md
+    003-001-exp-可行性验证.md
+    003-001-exprep-可行性结果.md
+```
+
+## Allocation and relationships
+
+1. Scan active and archived records before allocation. Never use file count, the last active record, or an apparent numbering gap to choose an ID.
+2. Allocate a new `direct` or `finding` using the largest historical main ID plus one. Each main ID belongs to exactly one direction or finding, not both.
+3. Allocate a new `exp` using the largest historical sub-ID under its direction plus one. Start at `001` for a direction without experiments. Do not consume a new main ID.
+4. Create `exprep` with the IDs of the specific existing `exp`, not the newest experiment by default. Allow a plan without a report; reject a report without a plan.
+5. Permit one plan and one report to share the same `(main, sub)` pair. Reject two plans or two reports for that pair even if their titles differ.
+6. Require every experiment's main ID to resolve to a `direct`, not a `finding`. Reject new plans or reports under archived directions.
+7. Keep a direction, its plans, and its reports consistently active or archived. Retain historical gaps and never fill them.
+
+Use the supplied tool to serialize allocation and creation under an advisory lock on the `.records/` directory. It uses exclusive file creation and refuses ambiguous existing records. Cooperating invocations cannot allocate the same ID. Do not bypass its errors by deleting, renaming, or ignoring existing records.
+
+Do not maintain an independent counter or index that can drift from the files. If an existing record is malformed or conflicting, explain the problem and obtain authorization for a targeted repair.
+
+## Revision and evidence
+
+- **Direction:** keep one detailed living description of the problem, motivation, hypotheses, route logic, evidence, alternatives, risks, and stopping criteria. Prefer in-place revision. Use a new direction only for a genuinely separate scientific route, not every wording change.
+- **Finding:** capture a distinct investigation, observation, or line of reasoning, including provenance and uncertainty. It can link several directions or none; its own main ID is independent. Correct an existing finding in place; use another main ID for a distinct discovery.
+- **Plan:** state the question, hypotheses, controls, variables, procedure, resource limits, metrics, and decision criteria before execution where possible. Prefer a new sub-ID for substantive iterations. Link predecessor and successor plans without retroactively changing the protocol that produced old results.
+- **Report:** collect the actual configuration, run identifiers, artifacts, results, interpretation, and limits for one plan. Update the same report for additional runs and reanalysis. Keep per-run entries, negative results, errors, and explanations for revised conclusions.
+
+Read before editing; preserve `created_at`, IDs, and stable labels, and update `updated_at` in UTC. Add a short dated change entry for meaningful changes rather than replacing prior evidence silently. “Update in place” refers to the document's identity, not to erasing its scientific history.
+
+Keep proposed, executed, observed, and inferred statements separate. Report the actual evaluation population, units, controls, repetitions, and uncertainty when applicable. Distinguish engineering checks from method-level evidence. Leave unavailable details explicitly pending rather than inventing runs, measurements, citations, or causal conclusions.
+
+Keep large logs and datasets outside the report; link authorized artifacts with their identifiers or hashes when useful. Do not copy credentials, personal data, or proprietary raw material into records.
+
+## MyST conventions
+
+Use the four bundled templates as editable MyST Markdown, not as a requirement to build a site or install a publishing stack.
+
+- Keep YAML frontmatter with `record_id`, `record_type`, `main_id`, `sub_id`, `title`, `created_at`, and `updated_at`. Quote numeric IDs to preserve zero padding.
+- Use `null` for a direction/finding's `sub_id`; use the experiment's sub-ID for plans and reports.
+- Use a stable explicit label independent of the title:
+
+  ```markdown
+  (rsrch-direct-001)=
+  # Research direction
+
+  (rsrch-exp-001-001)=
+  # Experiment plan
+
+  关联方向：{ref}`rsrch-direct-001`
+  ```
+
+- Use `rsrch-finding-002` and `rsrch-exprep-001-001` analogously. Canonicalize label numbers to at least three digits even when preserving an old unpadded filename.
+- Inspect existing manually written records before linking to them; add missing labels only with appropriate edit permission.
+- Use ordinary Markdown headings, tables, fenced directives, mathematics, and source links as needed. Do not assume citations resolve without a bibliography or references resolve without a MyST project build.
+- Avoid relative filename links between records when a stable MyST label suffices; archival changes file locations.
+
+The structural checker does not parse frontmatter, validate MyST rendering, audit evidence, or repair links. Review those separately; do not claim a successful publication build from a successful structural check.
+
+## Archival and failure handling
+
+Archive only an explicitly abandoned direction and its full experiment family. A failed result alone does not establish abandonment. Move files without changing their basenames or contents.
+
+Preflight the entire family before moving anything. Refuse existing destination files, including unrelated ones. The tool uses no-overwrite moves and attempts rollback if a move fails; if rollback cannot finish, report the remaining paths for recovery rather than deleting evidence. A hard process interruption is not an atomic whole-family transaction; inspect and repair mixed placement explicitly before proceeding.
+
+Keep archived files indefinitely. Never delete a direction, plan, report, or old ID because it is no longer useful. Do not restore or renumber archived work automatically; clarify whether the user wants the same direction restored or a scientifically distinct route created.
+
+Treat malformed filenames, duplicate numeric IDs, orphan reports, symlinks, unknown active subdirectories, and mixed archive placement as blocking structural errors for write operations. Do not silently skip a historical Markdown file when assigning IDs.
