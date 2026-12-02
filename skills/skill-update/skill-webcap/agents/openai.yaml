@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Web Capture"
+  short_description: "Discover external skills and capture reviewable design ideas"
+  default_prompt: "Use $skill-webcap to compare relevant external skills with a local skill and capture traceable improvement candidates without installing or modifying skills."
