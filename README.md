@@ -21,8 +21,10 @@ lrac-skills/
 ├── .gitignore
 └── skills/
     ├── research/                  # 科研技能分组，不包含 SKILL.md
+    │   ├── _shared/               # 独立安装所需工具的维护源
     │   ├── rsrch-init/            # 科研项目识别、初始化与技能启用
-    │   └── rsrch-record/          # 全科研流程的 MyST 记录
+    │   ├── rsrch-record/          # 全科研流程的 MyST 记录
+    │   └── rsrch-tree/            # Git 实验树、受控自主探索与工作区回收
     ├── slides/                    # 分组目录，不包含 SKILL.md
     │   ├── _shared/               # 通用规范、模板和工具的维护源
     │   ├── scripts/               # 资源同步与分发检查
@@ -47,6 +49,7 @@ lrac-skills/
 |---|---|
 | `rsrch-init` | 识别科研项目，持久化项目身份，并尝试加载已启用的科研技能 |
 | `rsrch-record` | 在项目 `.records/` 内维护方向、发现、实验方案与结果报告 |
+| `rsrch-tree` | 用 Git 管理 `direct` / `exp` / `explr`、根目录 `.wt/` 与安全回收 |
 
 - “用 rsrch-init 将这个项目初始化为科研项目，并启用科研记录。”
 - “这个科研项目接下来先做文献调研，用 rsrch-record 记录发现。”
@@ -57,6 +60,7 @@ lrac-skills/
 后续 Agent 应读取项目上下文并尝试加载相应技能；是否跨会话自动激活取决于执行器是否发现技能或
 读取项目指令，保存标记本身不代表技能已成功加载，不会自动安装缺失技能。
 默认只启用 `rsrch-record`，未来科研技能可经用户授权后通过初始化工具的 `--enable` 显式加入。
+首次初始化会尝试询问尚未明确的配置；已有回答和保存设置不重复询问。
 
 记录采用 MyST Markdown：
 
@@ -72,19 +76,58 @@ lrac-skills/
 方向废弃后，将该方向及其全部方案、报告整体移入 `.records/archived/`，不删除、不去编号。
 记录留在实际科研项目，不写入技能安装副本；没有实质科研进展时不机械生成记录。
 
+linked worktree 中的科研记录统一直接写入主工作目录 `.records/`，共享编号锁；
+`read` / `update --expected-sha256` 支持读取后校验更新，避免并发覆盖。
+继承的已提交记录副本不修改；检测到工作区中有未同步记录时停止并要求显式核对。
+集中记录可能使主工作目录出现待提交改动，但不会替人提交或合并主分支。
+
+### Git 实验树与自主探索
+
+- 用 `direct/<主编号>-<主题>` 管理思路；需要隔离时创建 `exp/<主编号>/<子编号>-<主题>`。
+  串行实验可在同一分支连续提交，不要求每个实验新建工作区。
+- 每个自主 researcher 使用独立的 `explr/<主编号>/<researcher>` 分支，从指定 `direct`
+  的明确提交出发。先批准目标、允许代码范围、评价协议、资源、实验/重试数量与时限；
+  边界内自主推进，不逐个实验请求批准，不递归派生 researcher。
+- 工作区统一放在主项目 `./.wt/`，限制同时存在的数量；首次创建时使用 Git 本地忽略规则，
+  不修改或提交主工作区 `.gitignore`。
+- 自主探索仍生成普通 `exp` / `exprep`，增加 `explr` 标签和来源信息；人工采纳后保留标签。
+- 实验完成后保留 Git 源码快照、关闭节点并尝试安全回收工作区；脏文件、忽略文件、活动运行、
+  未确认停止的外部任务或工作区锁都会阻止回收。完成节点默认收起，不销毁证据。
+- 未合并分支保留供人评审；只有能够证明已并入人工控制的主分支时才安全清理分支。
+  不自动合并进 `direct` 或主分支，也不把实验完成误作方向废弃。
+
+经确认后显式启用（将 `main` 替换为实际主分支）：
+
+```sh
+python <rsrch-init>/scripts/init_research.py --project <项目根目录> \
+  --enable rsrch-tree --primary-branch main --max-worktrees 2 --auto-cleanup
+```
+
+`rsrch-tree` 只有 Git/标准库工具与轻量分发协议，不启动常驻服务、不依赖 OpenResearch、
+OMO 或特定 harness。实际 Agent 启动、进程终止及硬性资源/权限控制使用现有执行器。
+工具对新方案与登记运行检查预算，不保证自动终止到时任务，也未实测 token 节省。
+
 可分别安装，但初始化后的记录流程需要 `rsrch-record` 在当前执行器中可用：
 
 ```sh
 npx skills add lirnut/lrac-skills --skill rsrch-init rsrch-record
+# 需要 Git 实验树时额外选择 rsrch-tree
 ```
 
-工具需要 Python 3.9+ 和 Unix 文件锁（Linux/macOS），不要求安装 MyST 发布工具。
+工具需要 Python 3.9+ 和 Unix 文件锁（Linux/macOS），多工作区与实验树功能另需 Git，
+不要求安装 MyST 发布工具。
 以下测试使用隔离项目和独立安装副本，不会将本仓库初始化为科研项目：
 
 ```sh
 python skills/research/rsrch-init/scripts/test_init_research.py
 python skills/research/rsrch-record/scripts/test_records.py
+python skills/research/rsrch-tree/scripts/test_tree.py
+python skills/research/test_distribution.py
 ```
+
+科研工具需要的共享模块以 `skills/research/_shared/research_context.py` 为维护源，
+各技能随包携带独立副本；修改后运行 `python skills/research/sync_context.py --write`，
+再以 `--check` 检查。同步拒绝覆盖手改副本；无需同时安装兄弟技能的源码文件。
 
 ### Slides
 

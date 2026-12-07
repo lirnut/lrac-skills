@@ -12,10 +12,9 @@ import stat
 import sys
 import tempfile
 
-try:
-    import fcntl
-except ImportError:
-    fcntl = None
+from research_context import (
+    ContextError, directory_lock, git, resolve_project, validate_tree_policy,
+)
 
 
 BEGIN = "<!-- rsrch-init:begin -->"
@@ -23,15 +22,24 @@ END = "<!-- rsrch-init:end -->"
 BLOCK = """<!-- rsrch-init:begin -->
 ## Research project workflow
 
-This is a scientific research project. Read `.records/.rsrch.json` for the
+This is a scientific research project. In a linked Git worktree, resolve the
+primary working directory first; the research scripts do this automatically.
+Read its central `.records/.rsrch.json` for the
 enabled research skills. At the start of research work, try to load each enabled,
 available skill using the current harness's normal skill-loading mechanism.
 
 - Apply `rsrch-record`, when enabled, throughout research: directions, literature
   investigations, findings, reasoning, experiment plans, and result reports.
   Do not wait for an experiment or a separate request to record substantive work.
-- Keep records in this project's `.records/`, preserve historical IDs, and never
+- Write records to the primary project's `.records/`, including from worktrees.
+  Do not create a second notebook or replace unsynchronized local records.
+  Use the record tool's locked, hash-checked updates for shared documents.
+  Preserve historical IDs, and never
   delete abandoned directions or their plans/reports; archive them together.
+- When enabled, use rsrch-tree for direct/exp/explr branches and root .wt/
+  workspaces. Main-branch commits and merges remain human-controlled.
+  Autonomous explr work requires a separately approved, bounded direction brief;
+  enabling a skill alone is not permission to launch agents or experiments.
 - Respect explicit recording pauses, permissions, and Plan/read-only mode.
   Record meaningful scientific developments, not every tool call or trivial edit.
 - Report unavailable enabled skills rather than claiming they were loaded.
@@ -87,6 +95,8 @@ def read_marker(path):
     ):
         raise InitError(f"Incompatible research marker: {path}")
     validate_skills(marker.get("enabled_skills"))
+    if "research_tree" in marker:
+        validate_tree_policy(marker["research_tree"])
     return marker
 
 
@@ -117,15 +127,8 @@ def render_agents(text):
 
 @contextmanager
 def project_lock(directory):
-    if fcntl is None:
-        raise InitError("Unix flock support is required")
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(directory, flags)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+    with directory_lock(directory):
         yield
-    finally:
-        os.close(fd)
 
 
 def atomic_write(path, text):
@@ -167,14 +170,33 @@ def status(root, marker, text, rendered):
     }
 
 
-def initialize(root, enabled=(), check=False):
+def configured_tree(root, marker, skills, options):
+    policy = dict((marker or {}).get("research_tree") or {})
+    if options and "rsrch-tree" not in skills:
+        raise InitError("Enable rsrch-tree explicitly before configuring it")
+    if "rsrch-tree" in skills:
+        policy = {"worktree_dir": ".wt", "max_worktrees": 2, "auto_cleanup": True, **policy}
+        policy.update(options)
+        validate_tree_policy(policy)
+        if Path(git(root, "rev-parse", "--show-toplevel").stdout.strip()).resolve() != root:
+            raise InitError("Research trees require an explicit Git checkout root")
+        git(root, "check-ref-format", "refs/heads/" + policy["primary_branch"])
+        git(root, "show-ref", "--verify", "refs/heads/" + policy["primary_branch"])
+    return policy or None
+
+
+def initialize(root, enabled=(), check=False, tree_options=None):
     validate_skills(list(enabled))
+    tree_options = tree_options or {}
     marker, text, rendered = inspect_state(root)
     if check:
         if not (root / ".records").exists():
             return status(root, marker, text, rendered)
         with project_lock(root / ".records"):
             return status(root, *inspect_state(root))
+    skills = list(marker["enabled_skills"]) if marker else ["rsrch-record"]
+    skills.extend(name for name in enabled if name not in skills)
+    configured_tree(root, marker, skills, tree_options)  # Preflight before creating paths.
     records = root / ".records"
     records.mkdir(exist_ok=True)
     with project_lock(records):
@@ -192,8 +214,11 @@ def initialize(root, enabled=(), check=False):
         for name in enabled:
             if name not in skills:
                 skills.append(name)
-        if fresh or skills != marker["enabled_skills"]:
+        policy = configured_tree(root, marker, skills, tree_options)
+        if fresh or skills != marker["enabled_skills"] or policy != marker.get("research_tree"):
             marker["enabled_skills"] = skills
+            if policy is not None:
+                marker["research_tree"] = policy
             atomic_write(
                 records / ".rsrch.json",
                 json.dumps(marker, ensure_ascii=False, indent=2) + "\n",
@@ -214,17 +239,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, help="Explicit research project root")
     parser.add_argument("--enable", action="append", default=[], help="Enable an approved research skill")
+    parser.add_argument("--primary-branch", help="User-confirmed human-controlled branch for rsrch-tree")
+    parser.add_argument("--max-worktrees", type=int, help="Maximum live workspaces under .wt/")
+    cleanup = parser.add_mutually_exclusive_group()
+    cleanup.add_argument("--auto-cleanup", action="store_true", dest="auto_cleanup", default=None)
+    cleanup.add_argument("--no-auto-cleanup", action="store_false", dest="auto_cleanup")
     parser.add_argument("--check", action="store_true", help="Inspect without writing")
     args = parser.parse_args()
     try:
-        root = Path(args.project).expanduser().resolve()
-        if not root.is_dir():
-            raise InitError(f"Project directory does not exist: {root}")
-        if args.check and args.enable:
-            raise InitError("--check cannot be combined with --enable")
-        print(json.dumps(initialize(root, args.enable, args.check), ensure_ascii=False, indent=2))
+        root = resolve_project(args.project)
+        options = {key: value for key, value in {
+            "primary_branch": args.primary_branch, "max_worktrees": args.max_worktrees,
+            "auto_cleanup": args.auto_cleanup,
+        }.items() if value is not None}
+        if args.check and (args.enable or options):
+            raise InitError("--check cannot be combined with configuration changes")
+        print(json.dumps(initialize(root, args.enable, args.check, options), ensure_ascii=False, indent=2))
         return 0
-    except (InitError, OSError, UnicodeError) as exc:
+    except (InitError, ContextError, OSError, UnicodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
 

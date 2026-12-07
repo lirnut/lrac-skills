@@ -1,4 +1,4 @@
 interface:
   display_name: "Research Records"
-  short_description: "Keep traceable records throughout scientific research"
-  default_prompt: "Use $rsrch-record throughout this research project to maintain directions, findings, experiment plans, and reports in .records/."
+  short_description: "Keep shared, traceable records across research worktrees"
+  default_prompt: "Use $rsrch-record to maintain central directions, findings, experiment plans and reports across worktrees, preserving explr provenance and checking concurrent updates."

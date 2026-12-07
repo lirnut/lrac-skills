@@ -12,6 +12,10 @@
 
 Keep active records directly in the research project's `.records/`; keep archived records in `.records/archived/`. Reserve `.records/.rsrch.json` for the optional `rsrch-init` project marker. Do not use an installed skill directory as a project's notebook.
 
+Linked Git worktrees share the primary checkout's notebook. Resolve it through Git metadata, not a fixed number of `../` segments. Do not replace local `.records/` with a symlink. Committed inherited snapshots may remain read-only; uncommitted/untracked/ignored local records block routing until explicitly reconciled. Non-Git projects, explicit nested projects, and submodules keep their own boundaries.
+
+Reserve `.records/.tree.json` for optional Git-tree provenance/lifecycle metadata, not an allocation counter. Central writes can leave the primary checkout dirty; its commits and merges remain human-controlled.
+
 | Type | Filename |
 |---|---|
 | Direction | `<main>-direct-<title>.md` |
@@ -49,6 +53,8 @@ Examples:
 
 Use the supplied tool to serialize allocation and creation under an advisory lock on the `.records/` directory. It uses exclusive file creation and refuses ambiguous existing records. Cooperating invocations cannot allocate the same ID. Do not bypass its errors by deleting, renaming, or ignoring existing records.
 
+Use the same directory lock for shared updates. `read --path .records/<filename>` returns content and its SHA-256; `update --path .records/<filename> --expected-sha256 <hash>` reads replacement Markdown from stdin and rejects a stale hash. It preserves IDs, creation time, existing stable labels, and autonomous origin. Do not use direct file replacement to circumvent a concurrent edit.
+
 Do not maintain an independent counter or index that can drift from the files. If an existing record is malformed or conflicting, explain the problem and obtain authorization for a targeted repair.
 
 ## Revision and evidence
@@ -69,6 +75,8 @@ Keep large logs and datasets outside the report; link authorized artifacts with 
 Use the four bundled templates as editable MyST Markdown, not as a requirement to build a site or install a publishing stack.
 
 - Keep YAML frontmatter with `record_id`, `record_type`, `main_id`, `sub_id`, `title`, `created_at`, and `updated_at`. Quote numeric IDs to preserve zero padding.
+- New records also carry `tags` and optional `source_branch`, `source_commit`, and `researcher_branch`. Tool-generated values are JSON-compatible YAML; simple legacy inline/block tag lists are recognized. Existing records need not be bulk-migrated.
+- Apply `tags: [explr]` only to autonomous exploration, including its ordinary `exp` and `exprep` records and distinct findings. Managed child branches inherit the researcher's origin, and reports inherit their plan's tags. Do not remove the origin after human adoption or mark all agent-written controlled work as autonomous.
 - Use `null` for a direction/finding's `sub_id`; use the experiment's sub-ID for plans and reports.
 - Use a stable explicit label independent of the title:
 

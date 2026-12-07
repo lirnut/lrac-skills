@@ -1,6 +1,6 @@
 ---
 name: rsrch-record
-description: Maintain traceable MyST research records in a project's .records/ directory throughout scientific research, including research directions, literature investigations, findings, reasoning, experiment plans, and result reports. Try to use whenever the current project is identified as scientific research, including projects initialized by rsrch-init; do not wait for an experiment or an explicit logging request. Use for “科研记录”“研究方向”“调研发现”“实验方案”“实验报告” and research-stage updates or archival.
+description: Maintain traceable MyST research records in the primary project's shared .records/ throughout scientific research, including directions, findings, experiment plans/reports, concurrent worktrees, and explr provenance. Try to use in recognized research projects, including rsrch-init projects; do not wait for an experiment or explicit logging request. Use for “科研记录”“研究方向”“调研发现”“实验方案”“实验报告” and research-stage updates or archival.
 ---
 
 # Research Records
@@ -12,6 +12,7 @@ Maintain the project's scientific reasoning and evidence, not a transcript of to
 - Try to use this skill throughout a recognized research project, including literature review, theoretical reasoning, implementation findings, negative results, and experiments.
 - Accept an explicit user declaration, established research objectives, or `.records/.rsrch.json` as context. Do not classify ordinary software tests or a repository containing the word “research” as sufficient evidence.
 - Resolve the actual research project root. Keep its `.records/` there, never inside the installed skill or the central skills-development repository merely because a script lives there.
+- In a linked Git worktree, use the primary checkout's central `.records/`; the bundled tool resolves it automatically. Keep inherited committed notebook snapshots untouched. Stop on unsynchronized local records rather than bulk-copying or overwriting either notebook.
 - Read existing project instructions, the research marker if present, and relevant records, including archives. If persistent research setup is wanted or missing in an established research project, try to load `rsrch-init` through the harness's skill mechanism. Do not require it for an explicitly requested record.
 - Respect user opt-outs, Plan/read-only mode, and write permissions. In read-only mode, inspect records and propose changes without running write commands.
 - Once loaded, assess meaningful research developments during the current task without repeated reminders. Record substantive directions, discoveries, plans, and results; do not create a record for every edit or invent a discovery to fill a template.
@@ -47,14 +48,17 @@ python <skill-base>/scripts/records.py --project <project-root> create exprep --
 
 - Fill the generated [direction](assets/templates/direct.md), [finding](assets/templates/finding.md), [plan](assets/templates/exp.md), or [report](assets/templates/exprep.md) template using inspected evidence and the user's language.
 - Keep the filename, IDs, stable MyST label, and associations consistent. Preserve existing IDs and filenames; do not rename old records just to add zero padding.
-- Read a file before updating it. Preserve useful prior reasoning, failed attempts, and materially changed conclusions with their dates and reasons; update `updated_at`. In-place revision is not permission to erase inconvenient evidence.
+- Read a file before updating it. For shared active records, use `read --path <central-relative-path>` to obtain content and `sha256`, then `update --path <same-path> --expected-sha256 <hash>` with replacement Markdown on stdin. The tool locks, rejects stale writes, preserves identity/provenance and updates `updated_at`; reread and reconcile conflicts, never retry by bypassing the hash. Preserve useful reasoning, failed attempts and dated changes.
 - Distinguish hypotheses, proposed procedures, actual execution, measured results, and interpretation. Mark unknown or unavailable information explicitly. Cite sources, code revisions, data versions, run IDs, and artifact paths where relevant; do not copy secrets or large raw outputs.
 - Use MyST labels and references for record relationships. Inspect/add a stable label when linking to a pre-existing manually written record; do not assume it already has one.
 - Do not run experiments, install software, or create a publication build merely to populate a record without authorization.
+- Use `--source-branch` when recording on behalf of another checkout; otherwise creation detects the branch of `--project`. Use `--source-commit` for an inspected full code hash. Autonomous researcher records use `--tag explr` or automatic `explr`/managed-child inference. Reports inherit their plan's provenance even when written from the primary checkout; preserve the label after adoption.
+- Keep `explr` as a tag, not a fifth record type or a claim of success. Under `rsrch-tree`, allocation checks a researcher's direction, deadline and experiment budget; reports remain writable after the researcher stops. Central record writes do not authorize staging, committing or merging the primary branch.
 
 ## 4. Archive and verify
 
 - Archive a direction only when its abandonment is established by the user or the agreed research decision, not merely because one experiment failed.
+- Close active `rsrch-tree` nodes before whole-direction archival. Completing an experiment or reclaiming its worktree is not abandonment and does not move its records into the archive.
 - Move the direction and all of its plans and reports together into `.records/archived/`. Never delete records, strip IDs, renumber, reuse historical IDs, or overwrite archive collisions.
 
 ```sh

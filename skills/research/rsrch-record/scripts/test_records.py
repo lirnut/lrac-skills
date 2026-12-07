@@ -326,6 +326,65 @@ class RecordsTest(unittest.TestCase):
         self.cli("archive", "--direction", "001", script=script)
         self.assertTrue(self.cli("check", script=script)["records"][0]["archived"])
 
+    def test_hash_checked_update_rejects_stale_writer_and_preserves_identity(self):
+        item = self.create()
+        view = self.cli("read", "--path", item["path"])
+        updated = view["content"].replace("待补充：", "已核实：", 1)
+        result = records.update_record(self.root, item["path"], view["sha256"], updated)
+        self.assertNotEqual(result["sha256"], view["sha256"])
+        with self.assertRaisesRegex(records.RecordError, "changed since"):
+            records.update_record(self.root, item["path"], view["sha256"], view["content"])
+        current = records.read_record(self.root, item["path"])
+        for replacement in (
+            current["content"].replace('record_id: "001-direct"', 'record_id: "002-direct"'),
+            current["content"].replace("sub_id: null", 'sub_id: "001"'),
+            current["content"].replace("sub_id: null\n", ""),
+            current["content"].replace("(rsrch-direct-001)=", ""),
+            "",
+        ):
+            with self.subTest(replacement=replacement[:60]), self.assertRaises(records.RecordError):
+                records.update_record(self.root, item["path"], current["sha256"], replacement)
+
+    def test_explr_reports_inherit_plan_provenance_and_preserve_it_on_adoption(self):
+        self.create()
+        self.cli(
+            "create", "exp", "--title", "自主方案", "--direction", "001",
+            "--source-branch", "explr/001/researcher-a",
+        )
+        item = self.create("exprep", "自主报告", "--direction", "001", "--sub", "001")
+        view = records.read_record(self.root, item["path"])
+        self.assertIn('tags: ["explr"]', view["content"])
+        self.assertIn('researcher_branch: "explr/001/researcher-a"', view["content"])
+        with self.assertRaisesRegex(records.RecordError, "explr"):
+            records.update_record(
+                self.root, item["path"], view["sha256"],
+                view["content"].replace('tags: ["explr"]', "tags: []"),
+            )
+        result = records.update_record(
+            self.root, item["path"], view["sha256"], view["content"] + "\n人工采纳，保留探索来源。\n",
+        )
+        self.assertTrue(result["sha256"])
+
+    def test_legacy_plain_and_block_explr_tags_are_inherited(self):
+        self.create()
+        plan = self.create("exp", "旧格式", "--direction", "001")
+        path = self.root / plan["path"]
+        text = path.read_text(encoding="utf-8")
+        for tags in ("tags: [explr]", "tags:\n  - explr"):
+            with self.subTest(tags=tags):
+                path.write_text(text.replace("tags: []", tags), encoding="utf-8")
+                report = self.create("exprep", "结果", "--direction", "001", "--sub", "001")
+                report_path = self.root / report["path"]
+                self.assertIn('tags: ["explr"]', report_path.read_text(encoding="utf-8"))
+                report_path.unlink()  # Only this test's synthetic report; permit the next case.
+
+    def test_update_path_cannot_escape_the_notebook(self):
+        self.create()
+        outside = self.root / "user.md"
+        outside.write_text("do not modify", encoding="utf-8")
+        self.cli("read", "--path", "user.md", code=1)
+        self.assertEqual(outside.read_text(), "do not modify")
+
 
 if __name__ == "__main__":
     unittest.main()

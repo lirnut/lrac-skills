@@ -1,0 +1,4 @@
+interface:
+  display_name: "Git Research Tree"
+  short_description: "Manage bounded research branches and shared records"
+  default_prompt: "Use $rsrch-tree to organize direct, exp, and bounded explr branches under .wt/, share root research records, and safely retire completed workspaces."
