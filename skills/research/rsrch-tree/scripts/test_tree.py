@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import yaml
 
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -274,7 +275,7 @@ class TreeTest(unittest.TestCase):
 
     def test_invalid_contracts_parents_and_symlink_workspace_are_refused(self):
         self.direction()
-        for paths in (["../outside"], [".git"], [".records"], ["/tmp"], ["."]):
+        for paths in (["../outside"], [".git"], [".records"], ["RSRCH.yaml"], ["/tmp"], ["."]):
             self.tree(
                 "create", "explr", "--direction", "001", "--slug", "bad",
                 "--parent", "direct/001-route", "--brief", self.brief(allowed_paths=paths), code=1,
@@ -322,7 +323,7 @@ class TreeTest(unittest.TestCase):
         self.call(copied, "complete", "--branch", node["branch"], "--idle-confirmed")
 
     def test_configuration_validation_and_idempotence(self):
-        marker = self.root / ".records" / ".rsrch.json"
+        marker = self.root / "RSRCH.yaml"
         before = marker.read_bytes(), marker.stat().st_mtime_ns
         self.assertEqual(self.call(INIT)["changed"], [])
         self.assertEqual((marker.read_bytes(), marker.stat().st_mtime_ns), before)
@@ -366,7 +367,7 @@ class TreeTest(unittest.TestCase):
         )
 
     def test_inherited_committed_records_are_not_overwritten(self):
-        self.git("add", ".records", "AGENTS.md")
+        self.git("add", ".records", "AGENTS.md", "RSRCH.yaml")
         self.git("commit", "-m", "human saves research setup")
         self.primary = self.git("rev-parse", "main")
         node = self.direction()
@@ -389,7 +390,7 @@ class TreeTest(unittest.TestCase):
         metadata = Path(self.temporary.name) / "separate-git"
         self.git("init", "--separate-git-dir", str(metadata), str(separate))
         self.assertEqual(self.call(INIT, project=separate)["project"], str(separate))
-        self.assertTrue((separate / ".records" / ".rsrch.json").exists())
+        self.assertTrue((separate / "RSRCH.yaml").exists())
 
     def test_enabling_tree_without_a_primary_choice_does_not_write(self):
         project = Path(self.temporary.name) / "unconfigured"
@@ -429,6 +430,116 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["cleanup"], "blocked")
         self.assertTrue(workspace.exists())
         self.tree("cleanup", "--branch", node["branch"], "--idle-confirmed")
+
+    def configure_compute(self, **sections):
+        path = self.root / "RSRCH.yaml"
+        config = yaml.safe_load(path.read_text())
+        config.update(sections)
+        path.write_text(yaml.safe_dump(config))
+        return config
+
+    def test_shared_concurrency_limit_and_frozen_execution_configuration(self):
+        self.direction()
+        _, node = self.experiment()
+        self.configure_compute(
+            execution={"default_target": "local", "max_concurrent_jobs": 1},
+            local={"max_cpu_threads_total": 4, "max_ram_gib_total": 8},
+        )
+        run = self.tree("run-start", "--branch", node["branch"], "--run-id", "first")
+        self.assertEqual(run["execution_target"], "local")
+        self.assertEqual(run["execution_config"]["local"]["max_cpu_threads_total"], 4)
+        self.assertEqual(len(run["project_config_sha256"]), 64)
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "second", code=1)
+        self.configure_compute(local={"max_cpu_threads_total": 2})
+        frozen = self.state()["nodes"][node["branch"]]["runs"][0]
+        self.assertEqual(frozen["execution_config"]["local"]["max_cpu_threads_total"], 4)
+        self.tree("run-finish", "--branch", node["branch"], "--run-id", "first", "--status", "failed")
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "second")
+
+    def test_target_limit_requires_selection_and_does_not_affect_other_targets(self):
+        self.direction()
+        _, node = self.experiment()
+        self.configure_compute(
+            local={"max_cpu_threads_total": 2, "max_concurrent_jobs": 1},
+            remote={"ssh_alias": "research-gpu", "max_concurrent_jobs": 1},
+        )
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "unselected", code=1)
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "local-1", "--target", "local")
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "local-2", "--target", "local", code=1)
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "remote-1", "--target", "remote")
+
+    def test_changed_or_untracked_worktree_configuration_is_not_discarded(self):
+        node = self.direction()
+        workspace = self.root / node["worktree"]
+        path = workspace / "RSRCH.yaml"
+        path.write_text("# unsynchronized local configuration\n")
+        self.call(INIT, "--check", project=workspace, code=1)
+        self.record("check", project=workspace, code=1)
+        self.assertEqual(path.read_text(), "# unsynchronized local configuration\n")
+
+    def test_tree_configuration_updates_preserve_yaml_comments(self):
+        path = self.root / "RSRCH.yaml"
+        text = path.read_text().replace("max_worktrees: 3", "max_worktrees: 3 # retain this comment")
+        text += "\n# retain trailing project instructions\n"
+        path.write_text(text)
+        self.call(INIT, "--max-worktrees", "2")
+        self.assertEqual(path.read_text(), text.replace("max_worktrees: 3", "max_worktrees: 2"))
+
+    def test_competing_nodes_cannot_both_reserve_the_last_project_slot(self):
+        self.direction()
+        _, first = self.experiment()
+        _, second = self.experiment()
+        self.configure_compute(execution={"max_concurrent_jobs": 1})
+        processes = [
+            subprocess.Popen(
+                [sys.executable, str(TREE), "--project", str(self.root), "run-start",
+                 "--branch", node["branch"], "--run-id", f"competing-{index}"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            for index, node in enumerate((first, second))
+        ]
+        codes = []
+        for process in processes:
+            out, err = process.communicate(timeout=30)
+            codes.append(process.returncode)
+            if process.returncode:
+                self.assertIn("concurrent-job limit", json.loads(err)["error"])
+            else:
+                self.assertEqual(json.loads(out)["status"], "running")
+        self.assertEqual(sorted(codes), [0, 1])
+        self.assertEqual(sum(len(n["runs"]) for n in self.state()["nodes"].values()), 1)
+
+    def test_unknown_target_old_run_reserves_a_target_slot_until_reconciled(self):
+        self.direction()
+        _, node = self.experiment()
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "unknown-target")
+        self.configure_compute(local={"max_cpu_threads_total": 2, "max_concurrent_jobs": 1})
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "new-local", "--target", "local", code=1)
+        self.tree("run-finish", "--branch", node["branch"], "--run-id", "unknown-target", "--status", "cancelled")
+        self.tree("run-start", "--branch", node["branch"], "--run-id", "new-local", "--target", "local")
+
+    def test_flow_style_tree_settings_remain_editable(self):
+        path = self.root / "RSRCH.yaml"
+        config = yaml.safe_load(path.read_text())
+        config["research_tree"]["custom_note"] = "preserve"
+        path.write_text("# preserve header\n" + json.dumps(config) + " # preserve tail\n")
+        self.call(INIT, "--max-worktrees", "2", "--enable", "rsrch-review")
+        updated = path.read_text()
+        self.assertTrue(updated.startswith("# preserve header\n"))
+        self.assertTrue(updated.endswith("# preserve tail\n"))
+        self.assertEqual(yaml.safe_load(updated)["research_tree"]["custom_note"], "preserve")
+
+    def test_legacy_tree_requires_explicit_migration_before_use(self):
+        path = self.root / "RSRCH.yaml"
+        config = yaml.safe_load(path.read_text())
+        path.unlink()  # Test-owned setup, not a production migration.
+        legacy = self.root / ".records" / ".rsrch.json"
+        raw = json.dumps(config).encode()
+        legacy.write_bytes(raw)
+        self.tree("list", code=1)
+        self.call(INIT, "--migrate-legacy")
+        self.assertEqual(self.tree("list")["nodes"], [])
+        self.assertEqual((self.root / ".records" / ".rsrch.json.bak").read_bytes(), raw)
 
 
 if __name__ == "__main__":

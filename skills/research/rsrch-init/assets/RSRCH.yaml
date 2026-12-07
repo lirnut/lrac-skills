@@ -1,0 +1,104 @@
+# 科研项目统一配置：所有工作区读取主项目根目录的这一份 RSRCH.yaml。
+# 只启用已经确认的字段；示例数值不是授权。修改时保留其他字段和注释。
+schema_version: 1
+project_type: research
+created_at: "{{created_at}}"
+enabled_skills:
+  - rsrch-record
+
+# ── 项目信息（可选）───────────────────────────────────
+# project:
+#   name: 项目名称
+#   description: 研究问题、目标与范围
+
+# ── Git 实验树（明确启用 rsrch-tree 后使用）────────────
+# research_tree:
+#   primary_branch: main       # 改为实际由人控制的主分支
+#   worktree_dir: .wt
+#   max_worktrees: 2           # 工作区数量，不是计算任务并发数
+#   auto_cleanup: true         # 仅安全回收；不删除未保存产物
+
+# ── 项目执行策略 ──────────────────────────────────────
+# execution:
+#   default_target: local      # local / remote；对应目标必须已配置
+#   max_concurrent_jobs: 1     # 项目所有目标、Agent、工作区合计
+#   max_job_minutes: 360       # 单次实验时限；硬限时需运行器支持
+#   allow_paid_compute: false  # 不授权购买云实例或静默付费回退
+
+# ── 本地资源（活动实验任务合计）────────────────────────
+# local:
+#   max_cpu_threads_total: 8   # 可调度逻辑 CPU 数，不是数据加载 worker 数
+#   max_ram_gib_total: 32      # GiB，可用小数；不是 GPU 显存
+#   max_concurrent_jobs: 1
+#
+#   gpu:                       # 不使用 GPU 时整组注释；0 表示明确禁止
+#     max_devices_total: 1
+#     allowed_devices: ["0"]   # ID 必须加引号；也可用设备 UUID
+
+# ── 远程资源（只配置已有、获准使用的目标）──────────────
+# remote:
+#   ssh_alias: research-gpu    # ~/.ssh/config 中的别名，不写凭据
+#   project_root: /work/my-project
+#   launcher: tmux             # tmux / slurm；tmux 不强制资源额度
+#   max_cpu_threads_total: 16
+#   max_ram_gib_total: 64
+#   max_concurrent_jobs: 1
+#
+#   gpu:
+#     max_devices_total: 1
+#     allowed_devices: ["0"]   # Slurm 模式不填写，由调度器分配
+#
+#   slurm:                     # 仅 launcher: slurm 时启用
+#     partition: your-partition
+#     account: your-account
+#     qos: your-qos
+#     constraint: your-constraint
+
+# ── 实验代码调用模型（不是 Agent 自身的对话设置）──────
+# llm:
+#   provider: your-provider
+#   model: your-model
+#   api_key_env: MODEL_API_KEY # 仅环境变量名，绝不填写 API 密钥
+#
+#   per_request:
+#     max_input_tokens: 16000
+#     max_output_tokens: 4000
+#
+#   per_run:
+#     max_total_tokens: 1000000 # 单次实验累计输入、输出，含重试实际消耗
+#     max_requests: 500
+#
+#   project_budget:
+#     max_total_tokens: 10000000 # 项目累计，不随新实验、分支或会话重置
+#     max_requests: 5000
+#
+#   rate_limits:               # 速率不是累计预算
+#     max_concurrent_requests: 4
+#     requests_per_minute: 30
+#     tokens_per_minute: 100000
+#
+#   retries:
+#     max_attempts_per_request: 3 # 包含首次请求；失败也可能计费
+
+# ── 远程同步（本地编辑与记录，远程只执行）──────────────
+# sync:
+#   code_strategy: git-snapshot # 固定 commit；不自动提交用户改动
+#
+#   data_upload:                # 显式白名单，单独确认敏感数据出站
+#     - source: ./data/example  # 项目相对路径，不允许 .. 或整个项目
+#       destination: /work/my-project/data/example
+#
+#   result_download:
+#     include:                 # 相对该次远程运行目录的白名单
+#       - logs/
+#       - metrics/
+#       - figures/
+#     include_checkpoints: false
+#
+#   allow_delete: false         # 不自动开启 rsync --delete
+
+# ── 自定义元信息（不作为已实现的资源限制）──────────────
+# extensions: {}
+
+# 缺失/注释字段表示尚未配置，不是无限额度；启用字段也不会自动启动实验。
+# YAML 只声明预算；CPU/GPU/时限/token 硬限制需调度器、运行器或调用工具落实。

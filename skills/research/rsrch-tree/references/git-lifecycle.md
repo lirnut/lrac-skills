@@ -10,25 +10,28 @@
 
 ## Configuration and storage
 
-Require Python 3.9+, Git, and Unix `flock`. Resolve every script from its installed skill directory; no sibling installation is assumed. Configure through `rsrch-init` after confirming these values:
+Require Python 3.9+, PyYAML, Git, and Unix `flock`. Resolve every script from its installed skill directory; no sibling installation is assumed. Configure through `rsrch-init` after confirming these values:
 
 ```sh
 python <init-skill>/scripts/init_research.py --project <root> \
   --enable rsrch-tree --primary-branch main --max-worktrees 2 --auto-cleanup
 ```
 
-Use the actual primary branch, not `main` by assumption. Enabling `rsrch-tree` requires a Git checkout root and a confirmed existing local primary branch. Its notebook marker stores:
+Use the actual primary branch, not `main` by assumption. Enabling `rsrch-tree` requires a Git checkout root and a confirmed existing local primary branch. Root `RSRCH.yaml` stores:
 
-```json
-{
-  "research_tree": {
-    "primary_branch": "main",
-    "worktree_dir": ".wt",
-    "max_worktrees": 2,
-    "auto_cleanup": true
-  }
-}
+```yaml
+research_tree:
+  primary_branch: main
+  worktree_dir: .wt
+  max_worktrees: 2
+  auto_cleanup: true
 ```
+
+Keep identity, enabled skills, Git-tree settings, resource ceilings, experimental
+LLM budgets, and remote sync policy in this single YAML. Legacy `.records/.rsrch.json`
+requires explicitly approved migration using `rsrch-init --migrate-legacy`, which
+retains original bytes as `.records/.rsrch.json.bak`; old installed tools need updating.
+Never silently fall back to JSON or merge divergent configurations.
 
 Keep logical parents, base commits, researcher contracts, run registrations, and lifecycle status in `.records/.tree.json`. This is notebook metadata, not an independent database, code store, or ID counter. Git refs and `git worktree list` remain authoritative for actual code/checkouts. Do not rewrite the manifest to bypass ownership, budget, or recovery errors.
 
@@ -81,6 +84,15 @@ python <tree-skill>/scripts/tree.py --project <root> run-start \
 
 For a serial experiment on a `direct`/`explr` branch, additionally supply `--sub <plan-sub-ID>`. Registration creates `refs/tags/rsrch/runs/<run-id>` at the exact source commit and records it in the manifest. Use that immutable revision for actual execution; inspect ignored dependencies/data separately. Do not claim a working-tree launch is reproducible merely because a tag exists.
 
+When local/remote resources are active, select `execution.default_target` in root
+YAML or pass `--target local/remote`. Registration freezes `execution_target`,
+`execution_config` (active execution/local/remote/LLM/sync groups), and
+`project_config_sha256`. Later YAML edits do not rewrite this run's snapshot.
+Configured project/target `max_concurrent_jobs` are checked across registered
+running jobs under the shared lock. Unknown-target older runs conservatively
+consume either target's slots; reconcile them rather than deleting registrations.
+This checks job-count ceilings only, not actual CPU/RAM/GPU/token consumption.
+
 After the actual process terminates:
 
 ```sh
@@ -121,6 +133,6 @@ Keep unmerged branches for human review. After a human merges, `prune --branch <
 
 The notebook update and Git operations are separate transactions. If interrupted between them, inspect actual refs, worktrees and snapshots; preserve any created branch/workspace and reconcile explicitly. Do not automatically recreate an existing branch, delete unknown directories, or erase manifest entries to retry.
 
-Unsynchronized `.records/` modifications in a linked checkout block central routing. Review and import them with explicit ID/provenance reconciliation; never bulk-copy over the central notebook or delete the local files implicitly.
+Unsynchronized `.records/` or `RSRCH.yaml` modifications in a linked checkout block central routing. Review and import them explicitly; never bulk-copy over the central notebook/configuration or delete the local files implicitly. Committed inherited copies stay untouched.
 
-Neither `.records/.rsrch.json`, the manifest, nor `AGENTS.md` enforces OS-level isolation. Compute/process shutdown, path permissions, credential protection, and hard spending limits belong to the harness/runtime. Report missing enforcement rather than claiming it exists.
+Neither `RSRCH.yaml`, the manifest, nor `AGENTS.md` enforces OS-level isolation. Compute/process shutdown, path permissions, credential protection, and hard spending limits belong to the harness/runtime. Report missing enforcement rather than claiming it exists.

@@ -9,7 +9,7 @@ Approve a contract under one existing `direct` before starting a researcher. Kee
   "goal": "在方向 001 内检验一个明确假设",
   "allowed_paths": ["src", "configs", "tests"],
   "evaluation": "沿用方向中已批准的数据划分、命令和指标",
-  "resource_budget": "仅使用已获准的本地资源；不安装依赖、不启动付费计算",
+  "resource_budget": "遵守主项目根目录 RSRCH.yaml；本任务仅使用已获准的本地资源，不安装依赖、不启动付费计算",
   "max_experiments": 3,
   "max_runs_per_experiment": 2,
   "max_minutes": 60,
@@ -20,6 +20,15 @@ Approve a contract under one existing `direct` before starting a researcher. Kee
 Keep goals and allowed paths specific. Do not include secrets, provider tokens, or private raw data. The deadline starts at researcher creation and does not reset on a resumed session. Experiment allocation and registered run starts reject exhausted budgets; reports and truthful termination updates remain writable.
 
 `allowed_paths`, resource budgets, evaluation rules and stop conditions are agent instructions, not a sandbox or machine-validated scientific protocol. The tools do not stop an already-running task at its deadline or measure token/compute expenditure. Use runtime permission/spending controls when hard limits are required.
+
+Root `RSRCH.yaml` is the single configuration. CPU/RAM/GPU totals and project LLM
+budgets are shared across workers, not cloned per researcher. A contract may narrow
+but never widen them. Unused/commented fields are unconfigured, not unlimited.
+Keep project configuration outside researcher `allowed_paths`; root metadata and
+approved resource changes remain coordinator/user-controlled. `run-start` checks
+configured registered-job concurrency and freezes active compute settings/hash,
+but does not meter hardware/token use. Resolve needed permissions before launch;
+do not invent a resource request merely to populate a record.
 
 An `explr` researcher is autonomous within this contract: it does not ask for each ordinary hypothesis, implementation, run, or analysis. It still asks before expanding the goal, changing evaluation, using new resources, touching other researchers' code, or integrating into `direct`/the primary branch. Negative and inconclusive experiments count against the allocated plan budget.
 
@@ -32,7 +41,7 @@ Pass:
 1. One goal and the approved contract.
 2. The assigned branch, exact workspace, primary project root and base commit.
 3. Relevant direction/plan/report paths and available `rsrch-record`/`rsrch-tree` skill names.
-4. Permitted compute, file scope, evaluation, resource/attempt/deadline bounds, and stopping conditions.
+4. The primary `RSRCH.yaml` path and relevant active settings, permitted compute, file scope, evaluation, resource/attempt/deadline bounds, and stopping conditions.
 5. A prohibition on nested delegation, editing other worktrees, and automatic `direct`/primary integration.
 6. A compact return contract: status, commits/snapshots, central record paths, actual tests/results and unresolved concerns.
 

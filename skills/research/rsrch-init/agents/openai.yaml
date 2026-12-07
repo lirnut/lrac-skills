@@ -1,4 +1,4 @@
 interface:
   display_name: "Initialize Research Project"
-  short_description: "Confirm research setup, records, and optional Git trees"
-  default_prompt: "Use $rsrch-init to confirm this research project and its shared record settings, enabling $rsrch-record and optionally $rsrch-tree after approval."
+  short_description: "Configure research projects with root RSRCH.yaml"
+  default_prompt: "Use $rsrch-init to configure this research project in root RSRCH.yaml, confirm optional resources and remote sync, and enable approved research skills."

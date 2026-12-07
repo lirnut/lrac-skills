@@ -10,9 +10,9 @@
 
 ## Storage and identity
 
-Keep active records directly in the research project's `.records/`; keep archived records in `.records/archived/`. Reserve `.records/.rsrch.json` for the optional `rsrch-init` project marker. Do not use an installed skill directory as a project's notebook.
+Keep active records directly in the research project's `.records/`; keep archived records in `.records/archived/`. Root `RSRCH.yaml` is the optional `rsrch-init` project's single configuration. Legacy `.records/.rsrch.json` is migration input only, not a second active config. Do not use an installed skill directory as a project's notebook.
 
-Linked Git worktrees share the primary checkout's notebook. Resolve it through Git metadata, not a fixed number of `../` segments. Do not replace local `.records/` with a symlink. Committed inherited snapshots may remain read-only; uncommitted/untracked/ignored local records block routing until explicitly reconciled. Non-Git projects, explicit nested projects, and submodules keep their own boundaries.
+Linked Git worktrees share the primary checkout's notebook and root `RSRCH.yaml`. Resolve them through Git metadata, not a fixed number of `../` segments. Do not replace local `.records/` with a symlink. Committed inherited snapshots may remain read-only; uncommitted/untracked/ignored local records or config block routing until explicitly reconciled. Non-Git projects, explicit nested projects, and submodules keep their own boundaries.
 
 Reserve `.records/.tree.json` for optional Git-tree provenance/lifecycle metadata, not an allocation counter. Central writes can leave the primary checkout dirty; its commits and merges remain human-controlled.
 
@@ -28,8 +28,8 @@ Use positive integer IDs. Format newly allocated IDs with at least three digits,
 Examples:
 
 ```text
+RSRCH.yaml
 .records/
-  .rsrch.json
   001-direct-条件序列研究路线.md
   002-finding-文献中的评价差异.md
   001-001-exp-初始基线方案.md

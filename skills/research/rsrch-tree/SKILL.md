@@ -9,10 +9,11 @@ Use Git for code isolation and immutable source snapshots, and the project's cen
 
 ## 1. Establish the project and approval boundary
 
-- Load `rsrch-init` and `rsrch-record` when available. Read project instructions, the central `.records/.rsrch.json`, relevant directions/plans/reports, and the current tree before creating work.
+- Load `rsrch-init` and `rsrch-record` when available. Read project instructions, root `RSRCH.yaml`, relevant directions/plans/reports, and the current tree before creating work. YAML config reads require PyYAML; report missing dependencies, never install them implicitly. Legacy `.records/.rsrch.json` requires separately approved migration via `rsrch-init --migrate-legacy`.
 - Resolve a linked checkout to its primary working directory; the bundled scripts do this automatically. Preserve explicit nested-project and submodule boundaries. Do not initialize the skills-development repository as a research project.
 - Ask for missing configuration through the harness's question tool, or ordinary conversation. Confirm the actual primary branch, central record writes, `.wt/`, live workspace limit, and cleanup policy. Reuse answers; do not ask again for every experiment.
 - Enable this skill explicitly through `rsrch-init`; a saved skill name alone neither starts agents nor authorizes compute. Respect Plan/read-only mode, opt-outs, and harness permissions.
+- Read active execution/local/remote/LLM/sync fields from the primary project's one `RSRCH.yaml`. All agents share project ceilings; researcher contracts may only narrow them. Missing/commented fields are unconfigured, not unlimited. Worktree limits do not authorize compute concurrency, remote transfer, installation, or paid fallback.
 - Keep the primary branch human-controlled: do not stage, commit, merge, rebase, reset, or push it. Central `.records/` changes may remain pending for human submission. Do not edit primary-checkout code.
 
 ```sh
@@ -50,6 +51,8 @@ Read [dispatch and researcher contracts](references/dispatch.md) before starting
 - Write all findings, plans and reports through `rsrch-record` to the primary `.records/`. Do not maintain competing notebooks or replace unsynchronized local notes.
 - Apply `tags: [explr]` to autonomous exploration records. Inherit the researcher's provenance in reports and child experiment branches; preserve it after human adoption. Do not confuse agent-authored controlled work with autonomous exploration.
 - Commit code before registering a run. Register its immutable source snapshot, then launch only the approved command using that commit. Uncommitted/ignored code is not part of the snapshot.
+- Use configured `execution.default_target` or `run-start --target local/remote` when target resources are active. Registration snapshots the active compute configuration/hash and checks configured project/target job-count ceilings under the central lock. Registered running tasks reserve slots until reconciled; this does not allocate CPU/GPU/RAM, meter tokens, or enforce wall time.
+- Keep local code and records authoritative for remote execution. Deploy approved fixed snapshots into distinct run directories and collect only approved results, never mirror `.records/`, `.wt/`, or credentials. An SSH disconnect is unknown status, not permission to relaunch or release resources.
 - Track actual run IDs, code/data/environment versions, artifacts, results and uncertainty in the matching `exprep`. A registered run is not evidence that anything executed or succeeded.
 - Stop at the contract boundary. The tools check new experiment allocations and registered starts; they do not terminate external processes, meter tokens, or enforce arbitrary shell/filesystem access.
 

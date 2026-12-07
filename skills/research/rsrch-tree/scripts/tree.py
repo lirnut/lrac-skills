@@ -9,8 +9,9 @@ import re
 import sys
 
 from research_context import (
-    ContextError, atomic_write, check_researcher_budget, directory_lock, git,
-    metadata, read_json, resolve_project, tree_policy, tree_state,
+    CONFIG_NAME, COMPUTE_SECTIONS, ContextError, atomic_write, check_researcher_budget,
+    digest, directory_lock, git, metadata, read_json, resolve_project, tree_policy,
+    tree_state, validate_project_config, yaml_document,
 )
 
 
@@ -100,9 +101,9 @@ def brief_from(path):
         if (
             not isinstance(item, str) or not item or Path(item).is_absolute()
             or not Path(item).parts or ".." in Path(item).parts
-            or Path(item).parts[0] in (".git", ".wt", ".records")
+            or Path(item).parts[0] in (".git", ".wt", ".records", CONFIG_NAME)
         ):
-            raise ContextError("allowed_paths must be project-relative code paths, not Git/record internals")
+            raise ContextError("allowed_paths must be project-relative code paths, not central config or Git/record internals")
     brief.setdefault("max_runs_per_experiment", 2)
     for key in ("max_experiments", "max_minutes", "max_runs_per_experiment"):
         if type(brief.get(key)) is not int or brief[key] < 1:
@@ -309,6 +310,20 @@ def start_run(root, state, args):
     run_id = slug(args.run_id)
     if any(run["id"] == run_id for n in state["nodes"].values() for run in n["runs"]):
         raise ContextError("Run ID already exists; reconcile it rather than launching a duplicate")
+    raw_config = (root / CONFIG_NAME).read_bytes()
+    config = validate_project_config(yaml_document(raw_config.decode("utf-8"))[0])
+    execution = config.get("execution", {})
+    target = args.target or execution.get("default_target")
+    if target and not config.get(target):
+        raise ContextError("Select a configured execution target; missing resources are not approval")
+    if not target and any(config.get(key) for key in ("local", "remote")):
+        raise ContextError("Select --target local/remote or configure execution.default_target")
+    active = [run for n in state["nodes"].values() for run in n["runs"] if run["status"] == "running"]
+    if "max_concurrent_jobs" in execution and len(active) >= execution["max_concurrent_jobs"]:
+        raise ContextError("Project concurrent-job limit reached; reconcile existing runs first")
+    target_limit = config.get(target, {}).get("max_concurrent_jobs") if target else None
+    if target_limit is not None and sum(run.get("execution_target") in (None, target) for run in active) >= target_limit:
+        raise ContextError("Execution target concurrent-job limit reached")
     path = checked_workspace(root, node)
     if path and git(path, "status", "--porcelain", "--untracked-files=all").stdout:
         raise ContextError("Commit source changes before registering a run")
@@ -316,6 +331,11 @@ def start_run(root, state, args):
     ref = "refs/tags/rsrch/runs/" + run_id
     snapshot(root, ref, commit)
     run = {"id": run_id, "sub": sub, "source_commit": commit, "snapshot_ref": ref, "status": "running", "started_at": now()}
+    run.update(
+        project_config_sha256=digest(raw_config),
+        execution_target=target,
+        execution_config={key: config[key] for key in COMPUTE_SECTIONS if key in config},
+    )
     node["runs"].append(run)
     save(root, state)
     return run
@@ -373,6 +393,7 @@ def main():
     start.add_argument("--branch", required=True)
     start.add_argument("--sub", type=positive)
     start.add_argument("--run-id", required=True)
+    start.add_argument("--target", choices=("local", "remote"), help="Approved target; otherwise use RSRCH.yaml execution.default_target")
     finish = commands.add_parser("run-finish", help="Record actual termination; does not stop a process")
     finish.add_argument("--branch", required=True)
     finish.add_argument("--run-id", required=True)

@@ -47,7 +47,7 @@ lrac-skills/
 
 | Skill | 用途 |
 |---|---|
-| `rsrch-init` | 识别科研项目，持久化项目身份，并尝试加载已启用的科研技能 |
+| `rsrch-init` | 用根目录 `RSRCH.yaml` 统一项目身份、技能、资源和远程同步配置 |
 | `rsrch-record` | 在项目 `.records/` 内维护方向、发现、实验方案与结果报告 |
 | `rsrch-tree` | 用 Git 管理 `direct` / `exp` / `explr`、根目录 `.wt/` 与安全回收 |
 
@@ -55,12 +55,49 @@ lrac-skills/
 - “这个科研项目接下来先做文献调研，用 rsrch-record 记录发现。”
 - “更新研究方向，为下一版实验方案分配子编号，把结果更新到对应报告。”
 
-`rsrch-init` 创建 `.records/.rsrch.json`（默认启用 `rsrch-record`）和
+`rsrch-init` 创建根目录 **`RSRCH.yaml`**（默认启用 `rsrch-record`）和
 `.records/archived/`，并只追加或更新根目录 `AGENTS.md` 中的受管理区块，保留其他项目指令。
 后续 Agent 应读取项目上下文并尝试加载相应技能；是否跨会话自动激活取决于执行器是否发现技能或
 读取项目指令，保存标记本身不代表技能已成功加载，不会自动安装缺失技能。
 默认只启用 `rsrch-record`，未来科研技能可经用户授权后通过初始化工具的 `--enable` 显式加入。
 首次初始化会尝试询问尚未明确的配置；已有回答和保存设置不重复询问。
+
+#### 根目录统一配置：RSRCH.yaml
+
+项目身份、启用技能、实验树、资源和远程同步规则都放在这一份 YAML，不再拆出资源配置文件。
+[完整模板](skills/research/rsrch-init/assets/RSRCH.yaml) 内置中文说明和可选配置，
+确认要用的项才取消注释并填值，其余注释保留；已有文件的注释和排版不整体重写。
+
+| 配置组 | 内容 |
+|---|---|
+| 基础字段、`project` | 版本、创建时间、科研身份、技能列表、项目信息 |
+| `research_tree` | 人工控制的主分支、`.wt/`、工作区数量和安全回收 |
+| `execution` | 默认执行位置、全项目任务并发、单次时限和付费边界 |
+| `local` / `remote` | 本项目活动任务合计 CPU、RAM、GPU 额度；远程 SSH／Slurm 信息 |
+| `llm` | 实验模型调用的单请求、单次实验和项目累计 token／请求预算、速率、并发与重试 |
+| `sync` | 固定 Git 快照、数据上传白名单、结果回收与 checkpoint 策略 |
+
+CPU、GPU 和模型调用维度可以组合，不强制按实验类型选整套配置。
+**注释／缺失表示尚未配置，不是无限额度**；GPU 数量 `0` 表示禁止使用 GPU。
+所有 Agent、工作区共享项目额度，任务合同只能进一步收紧。LLM 设置面向实验代码调用，
+不改变 Agent 自身的对话模型或 token 上限。密钥不写入配置，仅可保存环境变量名。
+
+远程默认本地编辑与记录、远程只运行：通过 SSH 部署固定提交快照，用 rsync 等工具定向传输
+获准的数据和日志／指标／图表，不双向镜像整个项目，不复制 `.records/`，不默认下载大型
+checkpoint 或使用 `--delete`。配置及协议不等于已经安装远程运行器、token 计量器或硬资源隔离。
+详细规则见[配置说明](skills/research/rsrch-init/references/project-config.md)和
+[远程执行协议](skills/research/rsrch-init/references/remote-execution.md)。
+
+旧项目先更新已安装的科研工具，审阅后**显式迁移**：
+
+```sh
+python <rsrch-init>/scripts/init_research.py --project <项目根目录> --check
+python <rsrch-init>/scripts/init_research.py --project <项目根目录> --migrate-legacy
+```
+
+迁移保留设置、创建时间、自定义字段和暂停状态，将旧 JSON 原样备份为
+`.records/.rsrch.json.bak`，之后只读 `RSRCH.yaml`。普通初始化不会静默迁移，
+冲突配置和不同内容的备份不会被覆盖；新旧工具应一起更新，旧工具不识别新路径。
 
 记录采用 MyST Markdown：
 
@@ -76,9 +113,9 @@ lrac-skills/
 方向废弃后，将该方向及其全部方案、报告整体移入 `.records/archived/`，不删除、不去编号。
 记录留在实际科研项目，不写入技能安装副本；没有实质科研进展时不机械生成记录。
 
-linked worktree 中的科研记录统一直接写入主工作目录 `.records/`，共享编号锁；
+linked worktree 中的科研记录统一直接写入主工作目录 `.records/`，配置读取主项目 `RSRCH.yaml`，共享编号锁；
 `read` / `update --expected-sha256` 支持读取后校验更新，避免并发覆盖。
-继承的已提交记录副本不修改；检测到工作区中有未同步记录时停止并要求显式核对。
+继承的已提交记录／配置副本不修改；检测到工作区中有未同步记录或配置时停止并要求显式核对。
 集中记录可能使主工作目录出现待提交改动，但不会替人提交或合并主分支。
 
 ### Git 实验树与自主探索
@@ -103,9 +140,11 @@ python <rsrch-init>/scripts/init_research.py --project <项目根目录> \
   --enable rsrch-tree --primary-branch main --max-worktrees 2 --auto-cleanup
 ```
 
-`rsrch-tree` 只有 Git/标准库工具与轻量分发协议，不启动常驻服务、不依赖 OpenResearch、
+`rsrch-tree` 使用 Git、标准库及 PyYAML 读取配置和维护轻量分发协议，不启动常驻服务、不依赖 OpenResearch、
 OMO 或特定 harness。实际 Agent 启动、进程终止及硬性资源/权限控制使用现有执行器。
-工具对新方案与登记运行检查预算，不保证自动终止到时任务，也未实测 token 节省。
+工具对新方案与登记运行检查预算，并在登记运行时检查已配置的项目／目标任务并发上限，
+保存当时有效的资源配置和哈希；不强制分配 CPU／GPU／RAM、不计量 token，
+不保证自动终止到时任务，也未实测 token 节省。
 
 可分别安装，但初始化后的记录流程需要 `rsrch-record` 在当前执行器中可用：
 
@@ -115,7 +154,8 @@ npx skills add lirnut/lrac-skills --skill rsrch-init rsrch-record
 ```
 
 工具需要 Python 3.9+ 和 Unix 文件锁（Linux/macOS），多工作区与实验树功能另需 Git，
-不要求安装 MyST 发布工具。
+初始化和实验树读取 `RSRCH.yaml` 另需当前 Python 环境中的 PyYAML；缺失时明确报错，
+不自动安装或忽略限制。独立科研记录操作仍只用标准库，不要求安装 MyST 发布工具。
 以下测试使用隔离项目和独立安装副本，不会将本仓库初始化为科研项目：
 
 ```sh
