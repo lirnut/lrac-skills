@@ -32,7 +32,8 @@ lrac-skills/
     └── skill-update/              # 分组目录，不包含 SKILL.md
         ├── skill-update/          # 手动迭代和待审分支管理
         ├── skill-expcap/          # 跨项目经验采集
-        └── logs/                 # 本地经验，不进入 Git，首次采集时创建
+        ├── skill-webcap/          # 外部 skill 调研与候选采集
+        └── logs/                 # 本地经验、网络候选和审核决定，不进入 Git
 ```
 
 ## Skills
@@ -144,14 +145,48 @@ python skills/slides/scripts/test_distribution.py
 不虚构验证或效果。普通“这次请这样做”不等于要求长期记录；项目专属偏好不包装成通用经验。
 记录仍写入 `skills/skill-update/logs/events/`，不新增字段或目录；保存不等于采用，后续由 `skill-update` 审核。
 
+### skill-webcap
+
+围绕本地 Skill 定向搜索同类或相邻能力，或分析指定仓库，提炼值得借鉴的设计。
+先比较本地已有做法，再记录仓库线索或具体改进候选；不安装外部 Skill、不执行下载代码，也不修改本地 Skill。
+
+- “用 skill-webcap 给 slide-share 找最多 5 个相关 Skill，只收集我们尚未覆盖的做法。”
+- “用 skill-webcap 比较这个仓库与我们的 skill-update，先保存候选，不要修改。”
+
+可借助已可用的 `find-skills` 和 skills.sh 发现来源，也可使用当前执行器的搜索/网页工具；
+`find-skills` 和 Skills CLI 都不是必须安装的运行依赖。CLI 下载与执行仍须符合权限，不会自动批准安装。
+实际判断以原始文件、适用条件、成本和验证方案为依据，不以安装量或 stars 证明质量。
+
+所有记录直接存为 `skills/skill-update/logs/web/*.json`，仓库、具体出处和借鉴内容写入字段，不再拆子目录：
+
+- `repository-lead`：相关仓库线索，可以尚未形成具体建议。
+- `reference-candidate`：已读原始材料并与本地比较的独立借鉴点，包含出处、版本或内容哈希、适用范围和验证办法。
+
+这两种记录分别标为“已发现”和“已观察源码”，不表示已验证有效。允许没有值得引入的候选。
+需要 Python 3.9+、Git 和 Unix 文件锁（Linux/macOS），日志目录在首次有效采集时创建。
+仓库不存在、未忽略日志、只读模式或权限不足时不写入，也不自动修复环境。
+
 ### skill-update
 
-手动整理本地经验或直接反馈，加载已安装的 `skill-creator` 修改并验证 Skill，
+手动整理本地经验、网络候选或直接反馈，加载已安装的 `skill-creator` 修改并验证 Skill，
 在 `feat/<skill-id>-skill` 上创建本地提交。未合并分支持续复用，不使用 worktree，
 不自动推送或合并。
 
 - “用 skill-update 根据最近经验更新 slide-share。”
+- “用 skill-update 结合已收集的网络候选更新 slide-share。”
+- “用 skill-update 联网调研后改进 slide-share。”（显式请求时调用可用的 `skill-webcap`）
 - “用 skill-update 继续推进 slide-share 的待审核分支。”
+
+管理工具新增 `list --source webcap` 和 `list --source all`；不带来源参数时保留原有经验查询行为。
+审核决定沿用 `applications/`，支持 `--event <id>`、`--webcap <id>` 和混合引用；仓库线索不能直接标记为采用。
+新管理工具兼容旧日志，涉及网络引用的决定使用 v2 格式；写入这类决定前请同步更新已安装的 `skill-update`。
 
 `skill-creator` 是修改阶段的依赖，不随本仓库自动安装；缺失时会停止并提示。
 `logs/` 被 Git 忽略，不随安装或更新分发。更新仓库代码前请保留 `.gitignore` 中的日志规则。
+
+采集和审核回归测试均在隔离临时仓库运行，不访问网络或改动真实日志：
+
+```sh
+python skills/skill-update/skill-update/scripts/test_experience_tools.py
+python skills/skill-update/skill-webcap/scripts/test_webcap_tools.py
+```

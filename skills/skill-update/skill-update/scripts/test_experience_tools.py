@@ -130,6 +130,25 @@ class ExperienceToolsTests(unittest.TestCase):
         self.assertEqual(len(self.run_tool(MANAGE, "list")), 2)
         self.assertEqual(self.run_tool(MANAGE, "list", "--topic", "unrelated"), [])
 
+    def test_explicit_source_preserves_legacy_output(self):
+        self.capture()
+        legacy = self.run_tool(MANAGE, "list")
+        self.assertEqual(legacy, self.run_tool(MANAGE, "list", "--source", "experience"))
+        combined = self.run_tool(MANAGE, "list", "--source", "all")
+        self.assertEqual(combined[0]["source_type"], "experience")
+        self.assertEqual(combined[0]["record"], legacy[0]["event"])
+
+    def test_invalid_new_application_is_not_silently_ignored(self):
+        self.capture()
+        directory = self.repo / LOG_REL / "applications"
+        directory.mkdir()
+        (directory / "invalid.json").write_text(json.dumps({
+            "schema_version": 2, "id": "invalid-application",
+            "recorded_at": "2026-12-02T00:00:00+00:00", "decision": "pending",
+            "record_refs": [{"source_type": "unknown", "id": "unknown"}],
+        }))
+        self.run_tool(MANAGE, "list", success=False)
+
     def test_missing_repo_and_missing_ignore_do_not_write(self):
         missing = self.repo / "missing"
         self.capture(success=False, repo=missing)
