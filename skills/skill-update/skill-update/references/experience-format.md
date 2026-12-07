@@ -16,15 +16,20 @@ Store UTF-8 JSON in `events/<UTC-timestamp>-<UUID>.json`. Accept these capture f
 | `source` | Object with a sanitized `project` name and optional string or null `session_id` |
 | `topics` | Nonempty string array of topics or candidate skills |
 | `kind` | `user-correction`, `verified-fix`, `workflow-improvement`, or `observation` |
-| `problem` | The problem actually encountered |
+| `problem` | Actual problem, or an explicit proposal's intended problem without inventing an incident |
 | `lesson` | A reusable lesson |
 | `action` | A concrete behavioral change for future tasks |
-| `evidence` | Sanitized evidence summary, not a full log |
+| `evidence` | Sanitized evidence summary; explicit submissions may include a labeled short user quotation, not a full conversation |
 | `scope` | Applicability conditions and known limits |
 | `confidence` | `verified`, `user-stated`, or `unverified` |
 
 Let the script generate `schema_version: 1`, `id`, `recorded_at`, and `fingerprint`; reject unknown input fields.
 Require `verified` confidence for `verified-fix`, and `user-stated` or `verified` for `user-correction`.
+For explicit user submissions, use `user-stated` for attributed reports of actual experience, not a claim that the agent reproduced them.
+Use `kind: observation` and `confidence: unverified` for an explicitly submitted, untested method; say that no outcome was reported and retain its limits.
+Preserve the relevant sanitized user wording in `evidence`, separate from the extracted `lesson` and `action`; disclose redactions/excerpts rather than claiming an altered quotation is verbatim.
+Do not automatically capture untested hypotheses or ordinary task instructions merely because the schema accepts them.
+Explicit capture need not wait for a phase checkpoint. Both entry points retain transferability/privacy checks and write pending review material, not adopted skill rules.
 Compute fingerprints from the source, normalized topics, and content. Preserve matching content from different sources; concurrent retries with identical content and source produce only one event.
 Use unique filenames, temporary files, and atomic publication, with read/write permissions restricted to the current user.
 Keep original events unchanged by default. Reject obvious secret patterns, but do not assume all sensitive content will be detected; the agent must sanitize first.

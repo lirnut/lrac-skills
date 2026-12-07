@@ -82,6 +82,47 @@ class ExperienceToolsTests(unittest.TestCase):
         self.assertEqual(sum(r["status"] == "recorded" for r in results), 1)
         self.assertEqual(len({r["id"] for r in results}), 1)
 
+    def test_explicit_report_preserves_user_quote_and_attribution(self):
+        quote = "我在多个文档项目中发现，编译后检查渲染能找出裁切。"
+        self.payload.update({
+            "kind": "workflow-improvement",
+            "confidence": "user-stated",
+            "evidence": f"用户原话（脱敏节选）：「{quote}」结果由用户报告，Agent 未独立复现。",
+        })
+        result = self.capture()
+        saved = json.loads(Path(result["path"]).read_text(encoding="utf-8"))
+        self.assertEqual(saved["evidence"], self.payload["evidence"])
+        self.assertIn(quote, saved["evidence"])
+        self.assertEqual(saved["confidence"], "user-stated")
+        self.assertEqual(self.run_tool(MANAGE, "list")[0]["decision"], "pending")
+        self.assertEqual(self.capture()["status"], "duplicate")
+
+    def test_explicit_untested_method_remains_unverified_pending_material(self):
+        self.payload.update({
+            "kind": "observation",
+            "confidence": "unverified",
+            "problem": "用户希望预防文档裁切，未报告实际故障。",
+            "lesson": "待验证建议：编译后检查渲染可能有助于发现裁切。",
+            "action": "在布局任务中试行渲染检查，再评估效果。",
+            "evidence": "用户原话（脱敏节选）：「可以试试编译后检查渲染，还没验证，先帮我记下。」未报告实测结果。",
+            "scope": "文档布局任务，效果和成本尚待验证。",
+        })
+        result = self.capture()
+        saved = json.loads(Path(result["path"]).read_text(encoding="utf-8"))
+        self.assertEqual(saved["kind"], "observation")
+        self.assertEqual(saved["confidence"], "unverified")
+        self.assertEqual(saved["evidence"], self.payload["evidence"])
+        self.assertEqual(self.run_tool(MANAGE, "list")[0]["decision"], "pending")
+        self.assertFalse((self.repo / LOG_REL / "applications").exists())
+
+    def test_explicit_quote_does_not_bypass_sanitization(self):
+        self.payload.update({
+            "kind": "observation", "confidence": "unverified",
+            "evidence": "用户原话：api_key=abcdefghijklmnop123456",
+        })
+        self.capture(success=False)
+        self.assertFalse((self.repo / LOG_REL).exists())
+
     def test_distinct_sources_are_preserved(self):
         self.capture()
         self.payload["source"]["project"] = "another-project"
