@@ -13,7 +13,7 @@ Use Git for code isolation and immutable source snapshots, and the project's cen
 - Resolve a linked checkout to its primary working directory; the bundled scripts do this automatically. Preserve explicit nested-project and submodule boundaries. Do not initialize the skills-development repository as a research project.
 - Ask for missing configuration through the harness's question tool, or ordinary conversation. Confirm the actual primary branch, central record writes, `.wt/`, live workspace limit, and cleanup policy. Reuse answers; do not ask again for every experiment.
 - Enable this skill explicitly through `rsrch-init`; a saved skill name alone neither starts agents nor authorizes compute. Respect Plan/read-only mode, opt-outs, and harness permissions.
-- Read active execution/local/remote/LLM/sync fields from the primary project's one `RSRCH.yaml`. All agents share project ceilings; researcher contracts may only narrow them. Missing/commented fields are unconfigured, not unlimited. Worktree limits do not authorize compute concurrency, remote transfer, installation, or paid fallback.
+- Read active execution/local/remote/LLM/sync fields from the primary project's one `RSRCH.yaml`. Ordinary tree researchers share those ceilings; their contracts may only narrow them. Scientist resources are separate and exclusively managed by `rsrch-aisci`. Missing/commented fields are unconfigured, not unlimited. Worktree limits do not authorize compute concurrency, remote transfer, installation, or paid fallback.
 - Keep the primary branch human-controlled: do not stage, commit, merge, rebase, reset, or push it. Central `.records/` changes may remain pending for human submission. Do not edit primary-checkout code.
 
 ```sh
@@ -30,7 +30,7 @@ Read [Git lifecycle](references/git-lifecycle.md) before branch creation, run re
 | `exp/<main>/<sub>-<slug>` | An experiment needing a separate code line | Its existing experiment plan |
 | `explr/<main>/<researcher-slug>` | A relatively independent autonomous researcher | A bounded, approved contract under an active `direct` |
 
-- Allocate IDs through `rsrch-record`, never from branch counts. Branch prefixes are `direct`, `exp`, and `explr`; record types remain `direct`, `finding`, `exp`, and `exprep`.
+- Allocate IDs through `rsrch-record`, never from branch counts. Branch prefixes are `direct`, `exp`, and `explr`; `aisci` is an independent main-ID Scientist report, not a tree node or direction. Leave Scientist delegation and its exclusive `ai_scientist.resources` configuration to `rsrch-aisci`; do not inherit or edit that section for ordinary tree work.
 - Create another worktree only for useful isolation or parallelism. Run serial experiments as separate commits on the same `direct` or `explr` branch, with distinct plan IDs and run snapshots.
 - Keep every managed workspace directly under the primary project's `.wt/`, never under a child worktree's own `.wt/`. The tool uses a local Git exclude rule rather than modifying or committing the primary checkout's `.gitignore`.
 - Treat branch names as labels, not proof of ancestry. Record the logical parent and exact base commit. Children may descend from a completed experiment's frozen snapshot.

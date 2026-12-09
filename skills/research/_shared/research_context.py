@@ -285,6 +285,52 @@ def validate_compute_config(config):
                     relative_config_path(item, "sync.result_download.include[]")
 
 
+def validate_scientist_config(value):
+    """Check structure only; rsrch-aisci alone owns Scientist settings and enforcement."""
+    value = config_mapping(value, "ai_scientist", ("repo", "task_root", "scientists", "resources"))
+    if "repo" in value:
+        remote_config_path(value["repo"], "ai_scientist.repo")
+    if "task_root" in value:
+        relative_config_path(value["task_root"], "ai_scientist.task_root")
+    if "scientists" in value:
+        scientists = value["scientists"]
+        if not isinstance(scientists, dict):
+            raise ContextError("ai_scientist.scientists must be a mapping")
+        for identity, binding in scientists.items():
+            if not isinstance(identity, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", identity):
+                raise ContextError("Scientist IDs must be stable lowercase hyphenated names")
+            binding = config_mapping(binding, f"ai_scientist.scientists.{identity}", ("task_dir",))
+            if "task_dir" not in binding:
+                raise ContextError("Each Scientist binding requires task_dir")
+            relative_config_path(binding["task_dir"], f"ai_scientist.scientists.{identity}.task_dir")
+    if "resources" not in value:
+        return
+    resources = config_mapping(value["resources"], "ai_scientist.resources", (
+        "execution", "local", "llm", "agent", "max_workers", "max_idea_cycles",
+        "max_evals_per_attempt", "max_total_cost_usd",
+    ))
+    try:
+        validate_compute_config({key: resources[key] for key in ("execution", "local", "llm") if key in resources})
+    except ContextError as error:
+        raise ContextError(f"ai_scientist.resources: {error}") from error
+    if resources.get("execution", {}).get("default_target", "local") != "local":
+        raise ContextError("AI Scientist supports local execution only")
+    for key in ("max_workers", "max_idea_cycles", "max_evals_per_attempt"):
+        if key in resources:
+            config_number(resources[key], f"ai_scientist.resources.{key}", minimum=1)
+    if "max_total_cost_usd" in resources:
+        config_number(resources["max_total_cost_usd"], "ai_scientist.resources.max_total_cost_usd", integer=False)
+    if "agent" in resources:
+        agent = config_mapping(resources["agent"], "ai_scientist.resources.agent", (
+            "name", "model", "billing", "allow_paid_fallback",
+        ))
+        for key in ("name", "model", "billing"):
+            if key in agent:
+                config_string(agent[key], f"ai_scientist.resources.agent.{key}")
+        if "allow_paid_fallback" in agent:
+            config_bool(agent["allow_paid_fallback"], "ai_scientist.resources.agent.allow_paid_fallback")
+
+
 def validate_project_config(config):
     if (
         not isinstance(config, dict) or type(config.get("schema_version")) is not int
@@ -298,6 +344,8 @@ def validate_project_config(config):
     if "research_tree" in config:
         validate_tree_policy(config["research_tree"])
     validate_compute_config(config)
+    if "ai_scientist" in config:
+        validate_scientist_config(config["ai_scientist"])
     return config
 
 

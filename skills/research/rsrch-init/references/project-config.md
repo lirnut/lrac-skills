@@ -5,6 +5,7 @@
 - [Single configuration and editing](#single-configuration-and-editing)
 - [Resource dimensions](#resource-dimensions)
 - [Experimental LLM budgets](#experimental-llm-budgets)
+- [Local Scientist ownership](#local-scientist-ownership)
 - [Validation and enforcement](#validation-and-enforcement)
 - [Legacy migration](#legacy-migration)
 
@@ -53,7 +54,7 @@ These are composable dimensions, not mutually exclusive experiment types.
 | Group/field | Meaning |
 |---|---|
 | `execution.default_target` | `local` or `remote`; that target must have active settings |
-| `execution.max_concurrent_jobs` | All registered project jobs combined, across agents, worktrees and targets |
+| `execution.max_concurrent_jobs` | All registered ordinary project jobs combined, across agents, worktrees and targets; Scientist resources are separate |
 | `execution.max_job_minutes` | Per-run wall time, not a project-total CPU/GPU-hour allowance |
 | `execution.allow_paid_compute` | Permission boundary for paid compute, not cloud provisioning or automatic paid fallback |
 | `{local,remote}.max_cpu_threads_total` | Aggregate schedulable logical CPUs for this project's active experiment tasks |
@@ -74,6 +75,8 @@ Direction/researcher/run budgets may only narrow project ceilings. All researche
 share those ceilings; do not grant each researcher the full project allocation.
 Lowering limits while jobs run blocks new over-limit work, not termination evidence,
 reports, or result collection. Do not kill existing jobs implicitly.
+
+These ordinary ceilings do not configure Scientist work; use its separate section below.
 
 ## Experimental LLM budgets
 
@@ -133,6 +136,40 @@ Use the existing runtime, Slurm, containers/cgroups, or an instrumented model cl
 for actual enforcement. Thread environment variables and `CUDA_VISIBLE_DEVICES`
 are not hard isolation. Project-local bookkeeping cannot prevent other projects
 or unrelated users from using the same hardware.
+
+## Local Scientist ownership
+
+Recognize optional root `ai_scientist` as a dedicated, local-only configuration.
+Only `rsrch-aisci` asks for or edits its binding/resources; other skills preserve
+and structurally validate it without managing those settings. Keep it commented
+by default. Ordinary `execution/local/remote/llm/sync` settings are not inherited
+or duplicated. Do not use `extensions` as a parallel source of Scientist settings.
+
+The binding fields are absolute local `repo`, repository-relative `task_root`, and
+`scientists: {<stable-id>: {task_dir: <repository-relative-path>}}`. The Scientist
+skill checks real path containment/ownership and whether the backend is usable;
+the shared validator checks only structure and safe lexical paths.
+
+`resources` accepts `execution`, `local`, `llm` with the corresponding ordinary
+field schemas but Scientist-only scope; execution may select only local. It also
+accepts positive integer `max_workers`, `max_idea_cycles`, `max_evals_per_attempt`,
+nonnegative numeric `max_total_cost_usd`, and `agent` with nonempty `name`, `model`,
+`billing` strings and boolean `allow_paid_fallback`. Unknown nested fields,
+including remote/sync settings, are errors. Partial configuration is allowed for
+preparation; missing permissions must be resolved before launch.
+
+All project Scientists share these totals; task allocations only narrow them.
+Dollar and experimental LLM project budgets are cumulative across instances,
+rounds and restarts; unknown/in-flight costs remain reserved. Agent billing and
+experimental calls are distinct; the dollar ceiling covers paid usage of both.
+Zero dollars forbids new paid consumption, not a claim that subscription usage is
+unlimited. Cycle/evaluation ceilings retain consumption on a resumed exploration.
+
+The initializer does not launch, meter, configure or enforce Scientist resources,
+and `resources_configured`/ordinary `configured_sections` retain their ordinary
+scope. `--check` recognizes and validates `ai_scientist` without claiming readiness.
+Use the Scientist skill's bundled local workflow for backend mapping, enforcement
+and complete report publication; this extension adds no runner or scheduler.
 
 ## Legacy migration
 

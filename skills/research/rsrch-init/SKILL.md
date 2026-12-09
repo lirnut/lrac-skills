@@ -17,6 +17,7 @@ Establish research context and try to activate its available research skills. Ke
 - Ask about Git-tree settings only if multi-direction/experiment isolation or autonomous exploration is wanted: actual human-controlled primary branch, root `.wt/`, live-worktree limit, and safe completion cleanup. Offer defaults in one concise round; do not enable `rsrch-tree` or autonomous work merely because the project is research.
 - Reuse persisted choices on later sessions; ask only about missing/conflicting values or requested changes. Keep the Python CLI noninteractive so `--check` and scripted use never block on questions.
 - Offer resource configuration in the same setup: local/remote targets, CPU/RAM, optional GPU, experimental model-call budgets, and sync choices. Read [project configuration](references/project-config.md) for field meanings. Enable only confirmed fields; leave unused groups commented in the complete template. Permit setup without compute configuration, asking later only when a run needs unapproved resources. Do not infer authorization from hardware detection.
+- Exclude Scientist resources from that setup: only `rsrch-aisci` selects/edits the dedicated `ai_scientist` section. Preserve and structurally validate existing Scientist settings without tuning them or copying ordinary resource defaults into them.
 
 ## 2. Persist the research workflow
 
@@ -67,6 +68,7 @@ Before remote compute, read [remote execution and sync](references/remote-execut
 - After initialization, and when restoring a recognized research project, read the enabled names and try loading each available skill through the current harness's normal skill-loading mechanism.
 - Start with `rsrch-record`: apply it across research directions, literature review, findings, reasoning, implementation discoveries, experiment design, and result analysis, not only experimental execution.
 - When explicitly enabled, try `rsrch-tree` for Git isolation and bounded `explr` researchers. Its researchers still require a direction-specific approved contract; initialization is not authorization to launch compute, spawn agents, or change primary-branch history.
+- When explicitly enabled, try `rsrch-aisci` for local Scientist task management and its dedicated resources. Restore context only, never auto-start/resume. It publishes one exhaustive main-ID `aisci` report per Scientist only after completed exploration, rewriting the same report after later completed rounds. Do not enable it by default or when merely discussing/authoring the skill.
 - Do not confuse saving an enabled name with successfully loading a skill. If a skill is unavailable, report that limitation and retain existing records; ask before installation.
 - Keep newly configured future research skills opt-in. Respect higher-priority instructions, explicit recording pauses, mode restrictions, and the scope of the user's task.
 - Do not recursively invoke initialization after the context is already established.

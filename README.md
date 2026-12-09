@@ -24,7 +24,8 @@ lrac-skills/
     │   ├── _shared/               # 独立安装所需工具的维护源
     │   ├── rsrch-init/            # 科研项目识别、初始化与技能启用
     │   ├── rsrch-record/          # 全科研流程的 MyST 记录
-    │   └── rsrch-tree/            # Git 实验树、受控自主探索与工作区回收
+     │   ├── rsrch-tree/            # Git 实验树、受控自主探索与工作区回收
+     │   └── rsrch-aisci/           # 本地 Scientist 委托、专属资源与完整探索报告
     ├── slides/                    # 分组目录，不包含 SKILL.md
     │   ├── _shared/               # 通用规范、模板和工具的维护源
     │   ├── scripts/               # 资源同步与分发检查
@@ -50,6 +51,7 @@ lrac-skills/
 | `rsrch-init` | 用根目录 `RSRCH.yaml` 统一项目身份、技能、资源和远程同步配置 |
 | `rsrch-record` | 在项目 `.records/` 内维护方向、发现、实验方案与结果报告 |
 | `rsrch-tree` | 用 Git 管理 `direct` / `exp` / `explr`、根目录 `.wt/` 与安全回收 |
+| `rsrch-aisci` | 操作本地 AI Scientist，独占管理其资源，完成探索后维护唯一详尽 `aisci` 报告 |
 
 - “用 rsrch-init 将这个项目初始化为科研项目，并启用科研记录。”
 - “这个科研项目接下来先做文献调研，用 rsrch-record 记录发现。”
@@ -76,10 +78,13 @@ lrac-skills/
 | `local` / `remote` | 本项目活动任务合计 CPU、RAM、GPU 额度；远程 SSH／Slurm 信息 |
 | `llm` | 实验模型调用的单请求、单次实验和项目累计 token／请求预算、速率、并发与重试 |
 | `sync` | 固定 Git 快照、数据上传白名单、结果回收与 checkpoint 策略 |
+| `ai_scientist` | 本地 Scientist 绑定与专属资源，仅由 `rsrch-aisci` 填写／调整 |
 
 CPU、GPU 和模型调用维度可以组合，不强制按实验类型选整套配置。
 **注释／缺失表示尚未配置，不是无限额度**；GPU 数量 `0` 表示禁止使用 GPU。
-所有 Agent、工作区共享项目额度，任务合同只能进一步收紧。LLM 设置面向实验代码调用，
+普通实验的所有 Agent、工作区共享普通项目额度，任务合同只能进一步收紧。Scientist 改用
+`ai_scientist.resources` 的独立共享额度，不继承或重复配置普通实验资源；其他技能只保留／校验，
+不管理 Scientist 设置。LLM 设置面向实验代码调用，
 不改变 Agent 自身的对话模型或 token 上限。密钥不写入配置，仅可保存环境变量名。
 
 远程默认本地编辑与记录、远程只运行：通过 SSH 部署固定提交快照，用 rsync 等工具定向传输
@@ -107,8 +112,9 @@ python <rsrch-init>/scripts/init_research.py --project <项目根目录> --migra
 | `finding` | `主编号-finding-标题.md` | 调研、发现与思考 |
 | `exp` | `主编号-子编号-exp-标题.md` | 实验方案，实质性迭代优先新增子编号 |
 | `exprep` | `主编号-子编号-exprep-标题.md` | 对应方案的结果与分析，更新原报告 |
+| `aisci` | `主编号-aisci-标题.md` | 首次完整探索后创建；同一 Scientist 后续覆盖重写同一详尽报告 |
 
-`direct` 与 `finding` 共用不重复的主编号；每个方向独立递增子编号，`exp` 与其 `exprep`
+`direct`、`finding` 与 `aisci` 共用不重复的主编号；每个方向独立递增子编号，`exp` 与其 `exprep`
 使用相同的主编号、子编号一一对应。分配编号时计入归档，取历史最大编号加一，不复用空号。
 方向废弃后，将该方向及其全部方案、报告整体移入 `.records/archived/`，不删除、不去编号。
 记录留在实际科研项目，不写入技能安装副本；没有实质科研进展时不机械生成记录。
@@ -145,6 +151,32 @@ OMO 或特定 harness。实际 Agent 启动、进程终止及硬性资源/权限
 工具对新方案与登记运行检查预算，并在登记运行时检查已配置的项目／目标任务并发上限，
 保存当时有效的资源配置和哈希；不强制分配 CPU／GPU／RAM、不计量 token，
 不保证自动终止到时任务，也未实测 token 节省。
+
+### 本地 AI Scientist
+
+`rsrch-aisci` 默认不启用；在实际科研项目中明确调用后，通过 `rsrch-init --enable rsrch-aisci`
+持久启用。讨论／编写技能不触发启用；恢复技能不自动启动、续跑或追加预算。不支持远程 Scientist，
+不要求 `rsrch-tree`，不安装后台服务，也不为内部每个试验生成项目 `exp/exprep`。
+
+- “用 rsrch-aisci 接管本地已有 Scientist 任务，先不要启动。”
+- “Scientist 只研究这条路线，另一部分我自己推进；配置它的资源。”
+- “同步最新发现给 Scientist，不改正在运行的冻结输入。”
+- “核对这轮探索已完整结束，整理一份极其详尽的 aisci 报告。”
+
+唯一配置是 `RSRCH.yaml` 中的 `ai_scientist`：本地仓库、任务绑定和 `resources`。
+只有此技能管理该区，初始化及其他技能不能替它选择资源。
+所有 Scientist 共享专属 CPU/RAM/GPU、worker／实验并发、时限、尝试次数和累计费用／
+实验模型预算；研究 Agent 的模型与计费另行明确，重启不重置累计账目。
+配置校验不等于后端有硬限制；无法落实必要预算、隔离或状态核对时只准备任务，不自动启动。
+
+使用稳定 `scientist_id` 区分 Scientist 身份与具体 run。第一次完整探索结束并核对终态后，
+才通过记录工具分配 `aisci` 主编号；负结果或预算耗尽也可以完成探索，未决中断不可以。
+创建需 `--scientist-id <身份> --exploration-complete`；更新需 `--exploration-complete` 和读取哈希。
+完成标志是协调 Agent 基于证据的声明，不是工具核实运行成功。
+同一 Scientist 在活动／归档记录中只能有一份报告；后续完成轮次重写该文件，不重新编号。
+报告详细展开假设、路线、实现、评价、结果、失败、资源、跨轮次修正与复现，
+保留重要旧证据但不堆叠简短进度日志；不自动合并 Scientist 代码。
+`aisci` 可关联多个方向，不随某方向的整族归档自动移动，也不能作为普通实验的父方向。
 
 可分别安装，但初始化后的记录流程需要 `rsrch-record` 在当前执行器中可用：
 

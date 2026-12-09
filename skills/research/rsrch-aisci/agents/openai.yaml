@@ -1,0 +1,4 @@
+interface:
+  display_name: "Local AI Scientist"
+  short_description: "Manage local Scientist tasks, budgets and detailed reports"
+  default_prompt: "Use $rsrch-aisci to prepare a local Scientist delegation, configure its dedicated resources, and write its detailed report only after a complete exploration."

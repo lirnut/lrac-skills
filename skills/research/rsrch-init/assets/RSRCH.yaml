@@ -18,7 +18,7 @@ enabled_skills:
 #   max_worktrees: 2           # 工作区数量，不是计算任务并发数
 #   auto_cleanup: true         # 仅安全回收；不删除未保存产物
 
-# ── 项目执行策略 ──────────────────────────────────────
+# ── 普通实验执行策略（不含 Scientist 专属资源）─────────
 # execution:
 #   default_target: local      # local / remote；对应目标必须已配置
 #   max_concurrent_jobs: 1     # 项目所有目标、Agent、工作区合计
@@ -97,6 +97,41 @@ enabled_skills:
 #
 #   allow_delete: false         # 不自动开启 rsync --delete
 
+# ── 本地 AI Scientist（仅 rsrch-aisci 负责填写／修改）───
+# 不默认启用，不继承上方普通实验额度；不配置远程 Scientist。
+# 所有 Scientist 共享此处额度，任务只能收紧；配置不代表硬限制已落实。
+# ai_scientist:
+#   repo: /absolute/path/to/AI-Scientist
+#   task_root: examples
+#   scientists:
+#     method-search:            # 稳定身份，不随运行、模型或重启改变
+#       task_dir: examples/my-project-method
+#   resources:
+#     execution:
+#       default_target: local
+#       max_concurrent_jobs: 1  # 所有 Scientist 活动实验合计
+#       max_job_minutes: 60
+#       allow_paid_compute: false
+#     local:
+#       max_cpu_threads_total: 4
+#       max_ram_gib_total: 8
+#       gpu:
+#         max_devices_total: 0  # 明确禁止 GPU
+#     max_workers: 1            # 所有 Scientist 活动研究 worker 合计
+#     max_idea_cycles: 3         # 每次探索，续跑不重置
+#     max_evals_per_attempt: 2
+#     max_total_cost_usd: 0      # 项目累计 Scientist 费用；0 禁止新增付费消耗
+#     agent:                    # Scientist 研究 Agent，不是协调 Agent 的聊天设置
+#       name: confirmed-backend
+#       model: confirmed-model
+#       billing: confirmed-billing-mode
+#       allow_paid_fallback: false
+#     # llm:                    # 实验模型调用；字段同上方 llm，额度相互独立
+#     #   per_run:
+#     #     max_total_tokens: 100000
+#     #   project_budget:
+#     #     max_total_tokens: 1000000
+#
 # ── 自定义元信息（不作为已实现的资源限制）──────────────
 # extensions: {}
 

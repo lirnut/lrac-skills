@@ -19,7 +19,7 @@ from research_context import (
 )
 
 
-MAIN_NAME = re.compile(r"^([0-9]+)-(direct|finding)-(.+)\.md$")
+MAIN_NAME = re.compile(r"^([0-9]+)-(direct|finding|aisci)-(.+)\.md$")
 SUB_NAME = re.compile(r"^([0-9]+)-([0-9]+)-(exp|exprep)-(.+)\.md$")
 TEMPLATES = Path(__file__).resolve().parent.parent / "assets" / "templates"
 
@@ -138,7 +138,15 @@ def scan_records(directory):
     owners = {}
     experiments = {}
     identities = set()
+    scientists = set()
     for record in records:
+        if record.kind == "aisci":
+            scientist = metadata(record.path.read_text(encoding="utf-8"), "scientist_id")
+            if not isinstance(scientist, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", scientist):
+                raise RecordError(f"AI Scientist report requires a stable scientist_id: {record.path}")
+            if scientist in scientists:
+                raise RecordError(f"Scientist already has a report: {scientist}")
+            scientists.add(scientist)
         identity = (record.main, record.sub, record.kind)
         if identity in identities:
             raise RecordError(f"Duplicate numeric record identity: {record.identity}")
@@ -202,15 +210,22 @@ def publish_record(path, text):
 
 def create_record(
     root, kind, title, direction=None, sub=None, tags=(), source_branch=None,
-    source_commit=None, default_branch=None,
+    source_commit=None, default_branch=None, scientist_id=None, exploration_complete=False,
 ):
     validate_title(title)
+    if kind == "aisci":
+        if not exploration_complete:
+            raise RecordError("Allocate an aisci ID only after a complete exploration; use --exploration-complete")
+        if not isinstance(scientist_id, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", scientist_id):
+            raise RecordError("An aisci report requires a stable lowercase hyphenated --scientist-id")
+    elif scientist_id is not None or exploration_complete:
+        raise RecordError("Scientist identity/completion options apply only to aisci reports")
     if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tag) for tag in tags):
         raise RecordError("Use lowercase hyphenated record tags")
     if source_commit and not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_commit):
         raise RecordError("Use a full source commit hash")
-    if kind in ("direct", "finding") and (direction is not None or sub is not None):
-        raise RecordError("Directions and findings do not take --direction or --sub")
+    if kind in ("direct", "finding", "aisci") and (direction is not None or sub is not None):
+        raise RecordError("Main-ID records do not take --direction or --sub")
     if kind in ("exp", "exprep") and direction is None:
         raise RecordError("An experiment or report requires --direction")
     if kind == "exp" and sub is not None:
@@ -220,7 +235,12 @@ def create_record(
     directory = root / ".records"
     with records_lock(directory, create=True):
         records = scan_records(directory)
-        if kind in ("direct", "finding"):
+        if kind == "aisci" and any(
+            r.kind == "aisci" and metadata(r.path.read_text(encoding="utf-8"), "scientist_id") == scientist_id
+            for r in records
+        ):
+            raise RecordError("This Scientist already has a report; update the same file instead")
+        if kind in ("direct", "finding", "aisci"):
             main = max((r.main for r in records), default=0) + 1
         else:
             owner = next(
@@ -261,6 +281,7 @@ def create_record(
         provenance = {
             "tags": sorted(all_tags), "source_branch": source_branch,
             "source_commit": source_commit, "researcher_branch": researcher,
+            "scientist_id": scientist_id,
         }
         publish_record(path, render_record(record, provenance))
         return record.as_dict(root)
@@ -282,19 +303,21 @@ def read_record(root, value):
         return {"path": value, "sha256": digest(data), "content": data.decode("utf-8")}
 
 
-def update_record(root, value, expected, text):
+def update_record(root, value, expected, text, exploration_complete=False):
     if not text.strip():
         raise RecordError("Replacement record cannot be empty")
     with records_lock(root / ".records"):
         scan_records(root / ".records")
         path = record_path(root, value)
+        if parse_record(path, False).kind == "aisci" and not exploration_complete:
+            raise RecordError("Update an aisci report only for completed exploration evidence; use --exploration-complete")
         data = path.read_bytes()
         if digest(data) != expected:
             raise RecordError("Record changed since it was read; reread and reconcile, do not overwrite")
         previous = data.decode("utf-8")
         old_header = previous.replace("\r\n", "\n").split("\n---\n", 1)[0]
         new_header = text.replace("\r\n", "\n").split("\n---\n", 1)[0]
-        for key in ("record_id", "record_type", "main_id", "sub_id", "created_at", "researcher_branch"):
+        for key in ("record_id", "record_type", "main_id", "sub_id", "created_at", "researcher_branch", "scientist_id"):
             old = metadata(previous, key)
             present = re.search(rf"^{key}:", old_header, re.MULTILINE)
             if present and (not re.search(rf"^{key}:", new_header, re.MULTILINE) or metadata(text, key) != old):
@@ -375,18 +398,21 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="Read-only structural check, not a MyST renderer")
     create = commands.add_parser("create", help="Allocate an ID and create a MyST record")
-    create.add_argument("kind", choices=("direct", "finding", "exp", "exprep"))
+    create.add_argument("kind", choices=("direct", "finding", "aisci", "exp", "exprep"))
     create.add_argument("--title", required=True)
     create.add_argument("--direction", type=positive_id)
     create.add_argument("--sub", type=positive_id)
     create.add_argument("--tag", action="append", default=[])
     create.add_argument("--source-branch")
     create.add_argument("--source-commit")
+    create.add_argument("--scientist-id", help="Stable identity, not a run ID; aisci only")
+    create.add_argument("--exploration-complete", action="store_true", help="Attest exploration ended and evidence is reconciled; aisci only")
     read = commands.add_parser("read", help="Read an active central record and its content hash")
     read.add_argument("--path", required=True)
     update = commands.add_parser("update", help="Read replacement Markdown from stdin; reject stale writes")
     update.add_argument("--path", required=True)
     update.add_argument("--expected-sha256", required=True)
+    update.add_argument("--exploration-complete", action="store_true", help="Required when rewriting an aisci report")
     archive = commands.add_parser("archive", help="Archive an entire abandoned direction")
     archive.add_argument("--direction", type=positive_id, required=True)
     args = parser.parse_args()
@@ -408,11 +434,12 @@ def main():
                 root, args.kind, args.title, args.direction, args.sub, args.tag,
                 args.source_branch, args.source_commit,
                 branch.stdout.strip() if branch and branch.returncode == 0 else None,
+                args.scientist_id, args.exploration_complete,
             )
         elif args.command == "read":
             result = read_record(root, args.path)
         elif args.command == "update":
-            result = update_record(root, args.path, args.expected_sha256, sys.stdin.read())
+            result = update_record(root, args.path, args.expected_sha256, sys.stdin.read(), args.exploration_complete)
         else:
             result = {"archived": archive_direction(root, args.direction)}
         print(json.dumps(result, ensure_ascii=False, indent=2))

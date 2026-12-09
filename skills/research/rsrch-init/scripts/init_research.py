@@ -41,11 +41,17 @@ available skill using the current harness's normal skill-loading mechanism.
   workspaces. Main-branch commits and merges remain human-controlled.
   Autonomous explr work requires a separately approved, bounded direction brief;
   enabling a skill alone is not permission to launch agents or experiments.
-- Before experiments, read the active resource fields in `RSRCH.yaml`. All agents
+- When explicitly enabled, use rsrch-aisci for local AI Scientist delegations.
+  Only rsrch-aisci may configure ai_scientist, including its dedicated resources.
+  Other skills preserve/check that section without filling or changing it.
+  Do not start/resume a Scientist on skill restoration. Allocate an aisci main-ID
+  report only after a complete exploration; rewrite the same report for that Scientist.
+- Before ordinary experiments, read the active resource fields in `RSRCH.yaml`. All agents
   and worktrees share the project ceilings; task budgets may only narrow them.
   Commented/missing fields are unconfigured, not unlimited or automatic approval.
   Ask before using needed but unapproved resources, uploading sensitive data,
   installing dependencies, or incurring new costs. Configuration is not a sandbox.
+  Scientist work instead uses ai_scientist.resources, not these ordinary ceilings.
 - Keep local code and research records authoritative. Deploy fixed Git snapshots
   to separate remote run directories; transfer only approved data/results.
   Never mirror `.records/`, credentials, or `.wt/` to an execution node. Do not
@@ -236,7 +242,7 @@ def status(root, marker, text, rendered):
         "configured_sections": sections,
         "unrecognized_fields": sorted(set(marker or {}) - {
             "schema_version", "project_type", "created_at", "enabled_skills",
-            "research_tree", "project", "extensions", *COMPUTE_SECTIONS,
+            "research_tree", "project", "extensions", "ai_scientist", *COMPUTE_SECTIONS,
         }),
         "resources_configured": any(marker.get(key) for key in ("local", "remote", "llm")) if configured else False,
         "configuration_sha256": digest((root / CONFIG_NAME).read_bytes()) if configured else None,

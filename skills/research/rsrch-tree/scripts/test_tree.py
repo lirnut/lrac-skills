@@ -438,6 +438,32 @@ class TreeTest(unittest.TestCase):
         path.write_text(yaml.safe_dump(config))
         return config
 
+    def test_scientist_resources_are_not_inherited_or_modified_by_tree_runs(self):
+        self.direction()
+        _, node = self.experiment()
+        scientist = {
+            "repo": "/home/user/Repos/AI-Scientist",
+            "resources": {
+                "local": {"max_cpu_threads_total": 1},
+                "max_total_cost_usd": 0,
+                "llm": {"project_budget": {"max_requests": 0}},
+            },
+        }
+        self.configure_compute(
+            local={"max_cpu_threads_total": 4},
+            execution={"default_target": "local", "max_concurrent_jobs": 1},
+            ai_scientist=scientist,
+        )
+        path = self.root / "RSRCH.yaml"
+        before = path.read_bytes()
+        run = self.tree("run-start", "--branch", node["branch"], "--run-id", "ordinary")
+        self.assertNotIn("ai_scientist", run["execution_config"])
+        self.assertEqual(run["execution_config"]["local"]["max_cpu_threads_total"], 4)
+        self.assertEqual(path.read_bytes(), before)
+        self.record("create", "aisci", "--title", "独立报告", "--scientist-id", "method-search", "--exploration-complete")
+        self.tree("list")
+        self.assertEqual(path.read_bytes(), before)
+
     def test_shared_concurrency_limit_and_frozen_execution_configuration(self):
         self.direction()
         _, node = self.experiment()

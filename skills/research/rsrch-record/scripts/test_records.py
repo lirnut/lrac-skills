@@ -89,6 +89,143 @@ class RecordsTest(unittest.TestCase):
         fourth = self.create("exp", "下一轮", "--direction", "001")
         self.assertEqual((first["sub"], second["sub"], fourth["sub"]), ("001", "001", "004"))
 
+    def scientist(self, identity="method-search", title="完整探索"):
+        return self.create("aisci", title, "--scientist-id", identity, "--exploration-complete")
+
+    def test_aisci_completion_and_identity_are_required_before_allocation(self):
+        for options in (
+            (), ("--scientist-id", "method-search"), ("--exploration-complete",),
+            ("--scientist-id", "../escape", "--exploration-complete"),
+            ("--scientist-id", "method-search", "--exploration-complete", "--direction", "001"),
+        ):
+            with self.subTest(options=options):
+                self.cli("create", "aisci", "--title", "尚未收尾", *options, code=1)
+                self.assertFalse((self.root / ".records").exists())
+        self.cli(
+            "create", "finding", "--title", "普通发现",
+            "--scientist-id", "method-search", "--exploration-complete", code=1,
+        )
+        self.assertFalse((self.root / ".records").exists())
+
+    def test_aisci_shares_main_ids_and_has_an_exhaustive_template(self):
+        self.create()
+        self.create("finding", "发现")
+        self.manual("010-finding-归档发现.md", archived=True)
+        report = self.scientist()
+        self.assertEqual((report["main"], report["sub"]), ("011", None))
+        text = (self.root / report["path"]).read_text()
+        self.assertIn("record_type: aisci", text)
+        self.assertIn('scientist_id: "method-search"', text)
+        self.assertIn("(rsrch-aisci-011)=", text)
+        self.assertIn("sub_id: null", text)
+        self.assertNotIn("{{", text)
+        self.assertGreaterEqual(text.count("\n## "), 14)
+        self.assertEqual(self.create("finding", "下一发现")["main"], "012")
+        self.cli("check")
+
+    def test_same_scientist_cannot_allocate_another_report_even_when_archived(self):
+        report = self.scientist()
+        before = self.snapshot()
+        self.cli(
+            "create", "aisci", "--title", "新标题不等于新身份",
+            "--scientist-id", "method-search", "--exploration-complete", code=1,
+        )
+        self.assertEqual(self.snapshot(), before)
+        archive = self.root / ".records" / "archived"
+        archive.mkdir()
+        path = self.root / report["path"]
+        path.rename(archive / path.name)
+        before = self.snapshot()
+        self.cli(
+            "create", "aisci", "--title", "不绕过归档",
+            "--scientist-id", "method-search", "--exploration-complete", code=1,
+        )
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.scientist("independent-search")["main"], "002")
+
+    def test_aisci_cannot_own_experiments_or_be_archived_with_a_direction(self):
+        direction = self.create()
+        report = self.scientist()
+        self.cli("create", "exp", "--title", "错误归属", "--direction", report["main"], code=1)
+        self.cli("archive", "--direction", report["main"], code=1)
+        self.cli("archive", "--direction", direction["main"])
+        self.assertTrue((self.root / report["path"]).exists())
+        self.manual("002-001-exp-不允许的子记录.md")
+        self.cli("check", code=1)
+
+    def test_aisci_rewrite_preserves_identity_and_rejects_stale_or_active_round_writes(self):
+        report = self.scientist()
+        view = records.read_record(self.root, report["path"])
+        updated = view["content"].replace("待补充：", "已核实：", 1)
+        with self.assertRaisesRegex(records.RecordError, "complete"):
+            records.update_record(self.root, report["path"], view["sha256"], updated)
+        records.update_record(self.root, report["path"], view["sha256"], updated, exploration_complete=True)
+        with self.assertRaisesRegex(records.RecordError, "changed since"):
+            records.update_record(self.root, report["path"], view["sha256"], updated, exploration_complete=True)
+        current = records.read_record(self.root, report["path"])
+        for replacement in (
+            current["content"].replace('scientist_id: "method-search"', 'scientist_id: "different-search"'),
+            current["content"].replace('scientist_id: "method-search"\n', ""),
+            current["content"].replace("(rsrch-aisci-001)=", ""),
+        ):
+            with self.assertRaises(records.RecordError):
+                records.update_record(self.root, report["path"], current["sha256"], replacement, exploration_complete=True)
+        self.assertEqual(len(self.cli("check")["records"]), 1)
+
+    def test_aisci_conflicts_and_missing_identity_block_structural_checks(self):
+        report = self.scientist()
+        path = self.root / report["path"]
+        text = path.read_text()
+        duplicate = self.root / ".records" / "002-aisci-重复身份.md"
+        duplicate.write_text(text)
+        self.cli("check", code=1)
+        duplicate.unlink()
+        path.write_text(text.replace('scientist_id: "method-search"\n', ""))
+        self.cli("check", code=1)
+        path.write_text(text)
+        self.manual("001-finding-主编号冲突.md")
+        self.cli("check", code=1)
+
+    def test_aisci_completion_update_cli_and_independent_installation(self):
+        installed = self.root / "installed" / "rsrch-record"
+        shutil.copytree(SCRIPT.parent.parent, installed, ignore=shutil.ignore_patterns("__pycache__"))
+        script = installed / "scripts" / "records.py"
+        report = self.cli(
+            "create", "aisci", "--title", "完整负结果",
+            "--scientist-id", "method-search", "--exploration-complete", script=script,
+        )
+        for round_number in (1, 2):
+            view = self.cli("read", "--path", report["path"], script=script)
+            text = view["content"] + f"\n已完成第 {round_number} 轮，保留前轮失败证据。\n"
+            result = subprocess.run(
+                [
+                    sys.executable, str(script), "--project", str(self.root), "update",
+                    "--path", report["path"], "--expected-sha256", view["sha256"],
+                    "--exploration-complete",
+                ],
+                input=text, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["path"], report["path"])
+        self.assertEqual(len(self.cli("check", script=script)["records"]), 1)
+
+    def test_concurrent_same_scientist_creates_only_one_report(self):
+        command = [
+            sys.executable, str(SCRIPT), "--project", str(self.root),
+            "create", "aisci", "--title", "并发收尾", "--scientist-id", "method-search",
+            "--exploration-complete",
+        ]
+        processes = [
+            subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            for _ in range(4)
+        ]
+        statuses = []
+        for process in processes:
+            process.communicate(timeout=30)
+            statuses.append(process.returncode)
+        self.assertEqual(sorted(statuses), [0, 1, 1, 1])
+        self.assertEqual(len(self.cli("check")["records"]), 1)
+
     def test_archive_preserves_bytes_and_ids_and_leaves_findings(self):
         self.create()
         finding = self.create("finding", "独立发现")

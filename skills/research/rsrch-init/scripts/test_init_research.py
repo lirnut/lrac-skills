@@ -134,6 +134,82 @@ class InitResearchTest(unittest.TestCase):
         self.assertEqual(self.cli("--enable", "rsrch-review")["changed"], [])
         self.assertEqual(self.snapshot(), snapshot)
 
+    def test_scientist_is_opt_in_and_its_configuration_is_preserved(self):
+        self.cli()
+        self.assertNotIn("rsrch-aisci", self.marker()["enabled_skills"])
+        self.assertNotIn("ai_scientist", self.marker())
+        settings = (
+            "\n# Scientist owned: do not tune from init\n"
+            "ai_scientist:\n"
+            "  repo: /home/user/Repos/AI-Scientist\n"
+            "  task_root: examples\n"
+            "  scientists:\n"
+            "    method-search:\n"
+            "      task_dir: examples/project-method\n"
+            "  resources:\n"
+            "    max_workers: 1\n"
+            "    max_total_cost_usd: 0\n"
+            "    execution:\n"
+            "      default_target: local\n"
+            "      max_concurrent_jobs: 1\n"
+            "    local:\n"
+            "      max_cpu_threads_total: 2\n"
+            "      max_ram_gib_total: 4\n"
+            "      gpu:\n"
+            "        max_devices_total: 0\n"
+            "    agent:\n"
+            "      name: codex\n"
+            "      model: approved-model\n"
+            "      billing: subscription\n"
+            "      allow_paid_fallback: false\n"
+            "    llm:\n"
+            "      project_budget:\n"
+            "        max_requests: 0\n"
+        )
+        with self.marker_path().open("a") as stream:
+            stream.write(settings)
+        result = self.cli("--enable", "rsrch-aisci")
+        self.assertIn("rsrch-aisci", result["enabled_skills"])
+        self.assertEqual(result["unrecognized_fields"], [])
+        self.assertFalse(result["resources_configured"])
+        self.assertEqual(result["configured_sections"], [])
+        self.assertTrue(self.marker_path().read_text().endswith(settings))
+        self.assertNotIn("local", self.marker())
+        before = self.snapshot()
+        self.cli()
+        self.cli("--check")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(list((self.root / ".records").glob("*.md")), [])
+
+    def test_invalid_scientist_configuration_never_changes_files(self):
+        self.cli()
+        base = self.marker_path().read_text()
+        for value in (
+            None, {"repo": "/"}, {"repo": "relative/repo"}, {"task_root": "../escape"},
+            {"remote": {}}, {"resources": None}, {"resources": {"remote": {}}},
+            {"resources": {"execution": None}},
+            {"resources": {"execution": {"default_target": "remote"}}},
+            {"resources": {"max_workers": 0}},
+            {"resources": {"max_workers": True}},
+            {"resources": {"max_idea_cycles": -1}},
+            {"resources": {"max_evals_per_attempt": 1.5}},
+            {"resources": {"max_total_cost_usd": -1}},
+            {"resources": {"agent": {"api_key": "not-a-real-key"}}},
+            {"resources": {"agent": {"allow_paid_fallback": "false"}}},
+            {"resources": {"local": {"gpu": {"max_devices_total": 0, "allowed_devices": ["0"]}}}},
+            {"resources": {"llm": {"project_budget": {"max_requests": -1}}}},
+            {"scientists": []}, {"scientists": {"bad/id": {"task_dir": "examples/task"}}},
+            {"scientists": {"method-search": {}}},
+            {"scientists": {"method-search": {"task_dir": ".records"}}},
+            {"scientists": {"method-search": {"task_dir": "../escape"}}},
+        ):
+            with self.subTest(value=value):
+                self.marker_path().write_text(base + yaml.safe_dump({"ai_scientist": value}))
+                before = self.snapshot()
+                self.cli("--check", code=1)
+                self.cli("--enable", "rsrch-aisci", code=1)
+                self.assertEqual(self.snapshot(), before)
+
     def test_invalid_or_recursive_skill_enable_is_rejected_without_writes(self):
         for name in ("rsrch-init", "slide-share", "../rsrch-record", "rsrch--bad", "rsrch-x" * 20):
             with self.subTest(name=name):

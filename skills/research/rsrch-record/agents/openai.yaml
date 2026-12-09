@@ -1,4 +1,4 @@
 interface:
   display_name: "Research Records"
   short_description: "Keep shared, traceable records across research worktrees"
-  default_prompt: "Use $rsrch-record to maintain central directions, findings, experiment plans and reports across worktrees, preserving explr provenance and checking concurrent updates."
+  default_prompt: "Use $rsrch-record to maintain shared research records, including exhaustive aisci reports after completed Scientist exploration, preserving identities, provenance and concurrent updates."
