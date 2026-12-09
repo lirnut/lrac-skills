@@ -65,6 +65,8 @@ class InitResearchTest(unittest.TestCase):
         agents = (self.root / "AGENTS.md").read_text(encoding="utf-8")
         self.assertEqual(agents.count(BEGIN), 1)
         self.assertIn("literature", agents)
+        self.assertIn("offline reanalysis in its existing", agents)
+        self.assertIn("Skip routine port/path/startup fixes", agents)
         self.assertNotIn("loaded_skills", result)
         self.assertTrue(self.cli("--check")["initialized"])
 

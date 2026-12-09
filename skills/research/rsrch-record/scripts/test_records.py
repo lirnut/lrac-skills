@@ -78,6 +78,13 @@ class RecordsTest(unittest.TestCase):
             self.assertIn("待补充", text)
         report_text = (self.root / report["path"]).read_text(encoding="utf-8")
         self.assertIn("{ref}`rsrch-exp-001-001`", report_text)
+        self.assertIn("补充分析、复核与结论修正", report_text)
+        self.assertIn("端口占用", report_text)
+        self.assertIn("不另开 finding", report_text)
+        finding_text = (self.root / finding["path"]).read_text(encoding="utf-8")
+        self.assertIn("独立研究问题", finding_text)
+        self.assertIn("对应 exprep", finding_text)
+        self.assertIn("独立研究结论", finding_text)
         self.assertEqual(len(self.cli("check")["records"]), 5)
 
     def test_sub_sequences_are_independent_and_gaps_are_not_reused(self):

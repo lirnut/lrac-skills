@@ -32,6 +32,11 @@ available skill using the current harness's normal skill-loading mechanism.
 - Apply `rsrch-record`, when enabled, throughout research: directions, literature
   investigations, findings, reasoning, experiment plans, and result reports.
   Do not wait for an experiment or a separate request to record substantive work.
+  Reserve findings for independent research investigations and theoretical reasoning.
+  Keep experiment exploration, diagnostics and offline reanalysis in its existing
+  exprep (Scientist-internal work in aisci), not separate findings.
+  Skip routine port/path/startup fixes without scientific consequences; record
+  consequential faults only where they affect the relevant experiment report.
 - Write records to the primary project's `.records/`, including from worktrees.
   Do not create a second notebook or replace unsynchronized local records.
   Use the record tool's locked, hash-checked updates for shared documents.

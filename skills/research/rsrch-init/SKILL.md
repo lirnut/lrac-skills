@@ -66,7 +66,8 @@ Before remote compute, read [remote execution and sync](references/remote-execut
 ## 3. Try to activate enabled skills
 
 - After initialization, and when restoring a recognized research project, read the enabled names and try loading each available skill through the current harness's normal skill-loading mechanism.
-- Start with `rsrch-record`: apply it across research directions, literature review, findings, reasoning, implementation discoveries, experiment design, and result analysis, not only experimental execution.
+- Start with `rsrch-record`: apply it across research directions, literature review, independent research findings, reasoning, experiment design, and result analysis, not only experimental execution.
+- Apply its recording threshold: independent investigation/theoretical reasoning belongs in `finding`; experiment exploration, diagnosis and reanalysis belong in the existing `exprep` (Scientist internal work in `aisci`). Skip routine fixes without scientific consequences; restoring a research workflow does not require a new record.
 - When explicitly enabled, try `rsrch-tree` for Git isolation and bounded `explr` researchers. Its researchers still require a direction-specific approved contract; initialization is not authorization to launch compute, spawn agents, or change primary-branch history.
 - When explicitly enabled, try `rsrch-aisci` for local Scientist task management and its dedicated resources. Restore context only, never auto-start/resume. It publishes one exhaustive main-ID `aisci` report per Scientist only after completed exploration, rewriting the same report after later completed rounds. Do not enable it by default or when merely discussing/authoring the skill.
 - Do not confuse saving an enabled name with successfully loading a skill. If a skill is unavailable, report that limitation and retain existing records; ask before installation.

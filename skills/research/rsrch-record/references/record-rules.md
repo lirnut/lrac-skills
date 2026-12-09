@@ -4,6 +4,7 @@
 
 - [Storage and identity](#storage-and-identity)
 - [Allocation and relationships](#allocation-and-relationships)
+- [Recording threshold and routing](#recording-threshold-and-routing)
 - [Revision and evidence](#revision-and-evidence)
 - [MyST conventions](#myst-conventions)
 - [Archival and failure handling](#archival-and-failure-handling)
@@ -58,12 +59,62 @@ Use the same directory lock for shared updates. `read --path .records/<filename>
 
 Do not maintain an independent counter or index that can drift from the files. If an existing record is malformed or conflicting, explain the problem and obtain authorization for a targeted repair.
 
+## Recording threshold and routing
+
+Record scientific progress, not an execution diary. First decide whether the event
+changes scientific understanding, validity, reproducibility or material resource
+accounting. A port conflict, corrected path/import, routine installation/startup
+repair, or passing a plumbing check alone usually warrants no research entry.
+Keep necessary operational details in existing logs or engineering documentation,
+without creating another document simply to prove the fix was recorded.
+
+If an operational fault affects a run, its results, comparability, unaccounted paid
+requests or data integrity, record the relevant impact and resolution in that run's
+`exprep` (Scientist internal work: its `aisci`), retaining negative/unknown outcomes.
+Do not hide scientific consequences under the “routine fix” exemption.
+
+Choose the destination before allocating an ID:
+
+| Content | Destination |
+|---|---|
+| Independent literature/source investigation, conceptual distinction or theoretical derivation | `finding`, if not already covered |
+| Run results, failures, candidate exploration and follow-up interpretation | Existing `exprep` |
+| Error taxonomy, case-by-case output review, mechanism diagnosis of existing runs | Existing `exprep`, even when no new calls occur |
+| Recomputed scores, accounting/label audits, corrected conclusions | Existing `exprep`, preserving original values and reasons for correction |
+| Multi-version comparison or experimental strategy retrospective | Relevant report with cross-references; update `direct` for route decisions |
+| New experimental question, intervention or evaluation protocol | New `exp`; its eventual `exprep` |
+| Scientist-internal trials and integrated outcomes | The same Scientist's `aisci` after completion |
+| Routine engineering repair without scientific consequences | No research record |
+
+Before a new `finding`, articulate the standalone research question, independent
+investigation/derivation, and why an existing report cannot hold it. “I observed
+something”, “the user asked why the score is low”, “this is offline” and “several
+experiments were compared” do not pass that test by themselves. An experimental
+observation can motivate independent conceptual work, but extraction is not
+automatic: keep case details/statistics in reports and cite them from the new
+reasoning. Mixed documents should separate these roles without repeating the
+entire experiment narrative. Do not gate scientific judgment with title keywords,
+word counts or a new mandatory metadata field.
+
+For user-requested historical consolidation, inspect the source finding, destination
+report and references; verify the actual experiment association, not just its title.
+Move substantial analyses into the report with original scope, dates, uncertainty,
+negative evidence and source provenance. Do not rewrite the completed run's
+pre-execution protocol or imply that a later analysis was preregistered. Reconcile
+hash-checked updates before shrinking the finding to a short pointer with the same
+filename, ID, creation time and MyST label. Preserve protected origin metadata.
+Keep original bytes in an authorized evidence snapshot if needed for traceability,
+and do not change an existing immutable/hash-sealed artifact or its expected hash.
+Do not spread large content copies across multiple reports; assign a primary home
+and cross-reference others. Do not delete/reuse historical IDs or use whole-direction
+archival for this housekeeping.
+
 ## Revision and evidence
 
 - **Direction:** keep one detailed living description of the problem, motivation, hypotheses, route logic, evidence, alternatives, risks, and stopping criteria. Prefer in-place revision. Use a new direction only for a genuinely separate scientific route, not every wording change.
-- **Finding:** capture a distinct investigation, observation, or line of reasoning, including provenance and uncertainty. It can link several directions or none; its own main ID is independent. Correct an existing finding in place; use another main ID for a distinct discovery.
+- **Finding:** capture an independent literature/source investigation, conceptual analysis or theoretical derivation, including sources, reasoning, uncertainty and standalone conclusion. It can link several directions or none; its own main ID is independent. Correct the same finding in place. Do not use findings as extra experiment reports, implementation logs or troubleshooting notes.
 - **Plan:** state the question, hypotheses, controls, variables, procedure, resource limits, metrics, and decision criteria before execution where possible. Prefer a new sub-ID for substantive iterations. Link predecessor and successor plans without retroactively changing the protocol that produced old results.
-- **Report:** collect the actual configuration, run identifiers, artifacts, results, interpretation, and limits for one plan. Update the same report for additional runs and reanalysis. Keep per-run entries, negative results, errors, and explanations for revised conclusions.
+- **Report:** collect the actual configuration, run identifiers, artifacts, results, interpretation, and limits for one plan. Update the same report for additional runs, offline diagnosis, sample reviews, scoring audits and reanalysis. Keep per-run entries, negative results, consequential errors, and explanations for revised conclusions; omit incidental repairs.
 - **Scientist report (`aisci`):** allocate only after a complete exploration has ended and terminal evidence is reconciled. A completed failure/budget exhaustion is eligible; preparation, running work and unresolved interruptions are not. Require `--scientist-id <stable-id> --exploration-complete` when creating and `--exploration-complete` when updating. Completion is an evidence-based coordinator attestation, not a tool-verified runtime fact. Do not reserve a main ID early. Prepare the full report first; if interrupted after allocation, finish the same file.
 - Give each Scientist exactly one report across active/archive records. Record its stable lowercase hyphenated `scientist_id` in frontmatter; repository, model, run ID and task title do not define that identity. Later completed rounds rewrite the whole same report, preserving identity, stable labels and important earlier evidence. Use the extensive template to explain hypotheses, implementations, evaluation, failures, usage, changed conclusions and reproduction in depth; do not substitute a short summary, pad text or invent absent evidence. Scientist-internal experiments need no project `exp/exprep` records. Only `rsrch-aisci` configures its dedicated resources.
 
